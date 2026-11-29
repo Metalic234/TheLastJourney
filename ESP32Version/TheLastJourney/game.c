@@ -431,9 +431,11 @@ static void text_center(const char *s, int y, int scale, uint16_t col) {
 static void setup_boss(int kind) {
   boss.kind = kind;
   /* The wilds' three are the long fight: each asks for more than the tiger's
-   * nine hits, and the tide more than the green. */
-  boss.max_hp = kind == 5 ? 16.0f : kind == 4 ? 14.0f
-              : kind == 3 ? 12.0f : (kind ? 9.0f : 0.0f);
+   * nine hits, and the tide more than the green. The ladder is set from the
+   * duel harness: a keeper that dies before it has cast three times teaches
+   * nothing, and one that outlasts her patience is a wall. */
+  boss.max_hp = kind == 5 ? 28.0f : kind == 4 ? 24.0f
+              : kind == 3 ? 22.0f : (kind ? 9.0f : 0.0f);
   boss.hp = boss.max_hp;
   boss.alive = kind ? 1 : 0;
   boss.active = 0;
@@ -603,7 +605,27 @@ void game_init(void) {
 }
 
 /* ---- rules ------------------------------------------------------------- */
-static void hurt(int dmg) {
+/* Which attack is which, for the source a blow is booked against. They cost
+ * nothing: only the host tools ever look at the code. */
+#define HIT_ARROW 1
+#define HIT_FBALL 2
+#define HIT_HEART 3
+#define HIT_KISS 4
+#define HIT_FISH 5
+#define HIT_WAVE 6
+#define HIT_STORM 7
+#define HIT_CLAW 8
+#define HIT_STEAM 9
+#define HIT_SPIDER 10
+#ifdef GAME_TEST
+/* Host tools only: which attack landed the last blow, and how many have
+ * landed in all. A firmware build pays nothing for any of it. */
+static int last_hit_src, hits_taken;
+#endif
+
+/* src names the attack for the host tools; the board itself does not care. */
+static void hurt_from(int dmg, int src) {
+  (void)src;
 #ifdef GAME_INVINCIBLE
   (void)dmg;
   return;
@@ -617,6 +639,10 @@ static void hurt(int dmg) {
     return;
   }
   p.hp -= dmg;
+#ifdef GAME_TEST
+  last_hit_src = src;
+  hits_taken++;
+#endif
   p.invuln = 1.2f;
   p.vy = -70.0f;
   p.vx = -p.facing * 40.0f;
@@ -695,7 +721,13 @@ static void bolt_spawn(int kind, float x, float y, float vx, float vy, float lif
 }
 
 /* SHOOTING LOVE: three hearts fanned at her, and a poisoned kiss thrown
- * underhand so it arcs. Two powers, no more: the glade is narrow. */
+ * underhand so it arcs. Two powers, no more: the glade is narrow.
+ *
+ * The fan is three hearts at her chest, a hand's width apart, so one jump
+ * takes all three and standing still takes all three: the fan is a wall to
+ * be jumped, not a spread to be threaded. The kiss is lobbed over that
+ * wall — it is aimed high and falls, so it lands where she stood and a step
+ * aside is its whole answer. */
 static void love_cast(void) {
   float ey = ground_y(boss.x) - 26.0f;
   float hand = boss.x + (p.x > boss.x ? 10.0f : -10.0f);
@@ -703,11 +735,11 @@ static void love_cast(void) {
     float base = atan2f((p.y - 12.0f) - ey, p.x - boss.x);
     int i;
     for (i = -1; i <= 1; i++) {
-      float a = base + (float)i * 0.26f;
+      float a = base + (float)i * 0.07f;
       bolt_spawn(0, hand, ey, cosf(a) * 104.0f, sinf(a) * 104.0f, 4.0f);
     }
   } else {
-    float a = atan2f((p.y - 16.0f) - ey, p.x - boss.x) - 0.18f;
+    float a = atan2f((p.y - 12.0f) - ey, p.x - boss.x) + 0.12f;
     bolt_spawn(1, hand, ey, cosf(a) * 128.0f, sinf(a) * 128.0f - 24.0f, 3.4f);
   }
   boss.spell = 0;
@@ -749,7 +781,7 @@ static void update_weather(float dt) {
     if (p.invuln <= 0.0f && fabsf(p.x - a->x) < 7.0f
         && a->y > p.y - 20.0f && a->y < p.y + 2.0f) {
       a->live = 0;
-      hurt(1);
+      hurt_from(1, HIT_ARROW);
       continue;
     }
     if (a->y > ground_y(a->x) + 2.0f || a->y > (float)H + 8.0f) a->live = 0;
@@ -759,7 +791,7 @@ static void update_weather(float dt) {
     fball.life -= dt;
     fball.y = ground_y(fball.x) - 8.0f;
     if (p.invuln <= 0.0f && fabsf(p.x - fball.x) < 11.0f && p.y > fball.y - 6.0f) {
-      hurt(1);
+      hurt_from(1, HIT_FBALL);
       fball.live = 0;
     } else if (fball.life <= 0.0f || fball.x < 8.0f || fball.x > stage_len - 8.0f
                || ground_y(fball.x) > 300.0f) {
@@ -797,7 +829,7 @@ static void update_weather(float dt) {
     if (p.invuln <= 0.0f && fabsf(p.x - b->x) < 7.0f
         && b->y > p.y - 20.0f && b->y < p.y + 3.0f) {
       b->live = 0;
-      hurt(1);
+      hurt_from(1, HIT_HEART + b->kind);
       continue;
     }
     if (b->life <= 0.0f || b->x < 4.0f || b->x > stage_len - 4.0f
@@ -811,7 +843,7 @@ static void update_weather(float dt) {
     if (!wave.hit && p.invuln <= 0.0f && fabsf(p.x - wave.x) < 13.0f
         && p.y > crest - 4.0f) {
       wave.hit = 1;
-      hurt(1);
+      hurt_from(1, HIT_WAVE);
     }
     if (wave.life <= 0.0f || wave.x < 6.0f || wave.x > stage_len - 6.0f
         || ground_y(wave.x) > 300.0f) wave.live = 0;
@@ -823,7 +855,7 @@ static void update_weather(float dt) {
         && fabsf(p.x - storm.x) < 16.0f
         && p.y > ground_y(storm.x) - 26.0f) {
       storm.tick = 1.0f;
-      hurt(1);
+      hurt_from(1, HIT_STORM);
     }
     if (storm.life <= 0.0f) storm.live = 0;
   }
@@ -863,7 +895,7 @@ static void update_boss(float dt) {
     /* the tiger: closes the gap on two legs, swipes, and leaps at her mark */
     if (boss.claw_t > 0.0f) {
       boss.claw_t -= sdt;
-      if (boss.claw_t <= 0.0f && ad < 40.0f) hurt(1);
+      if (boss.claw_t <= 0.0f && ad < 40.0f) hurt_from(1, HIT_CLAW);
       return;
     }
     if (boss.pounce_t > 0.0f) {
@@ -872,7 +904,7 @@ static void update_boss(float dt) {
       boss.lift = sinf((1.0f - boss.pounce_t / 0.5f) * 3.14159f) * 14.0f;
       if (boss.pounce_t <= 0.0f) {
         boss.lift = 0.0f;
-        if (fabsf(p.x - boss.x) < 24.0f) hurt(1);
+        if (fabsf(p.x - boss.x) < 24.0f) hurt_from(1, HIT_CLAW);
         boss.cd = 1.0f;
       }
       return;
@@ -898,15 +930,18 @@ static void update_boss(float dt) {
     boss.cd -= sdt;
     if (boss.cd <= 0.0f) {
       if (boss.rot == 0) {
-        /* the rain of poisoned arrows: six of them strung over her mark */
+        /* The rain of poisoned arrows: eight of them strung across her mark,
+         * even to either side, so a step left or right clears the band. The
+         * band is 56 wide and the fall is a full second, which leaves a
+         * player who only just saw it time to walk out either way. */
         for (i = 0; i < MAX_ARROWS; i++) {
-          arrows[i].x = clampf(p.x - 30.0f + (float)i * 12.0f, 12.0f, stage_len - 12.0f);
+          arrows[i].x = clampf(p.x - 28.0f + (float)i * 8.0f, 12.0f, stage_len - 12.0f);
           arrows[i].y = 14.0f - (float)(i & 1) * 6.0f;
-          arrows[i].vy = 128.0f + (float)(i & 1) * 16.0f;
+          arrows[i].vy = 110.0f + (float)(i & 1) * 14.0f;
           arrows[i].live = 1;
         }
         boss.rain_t = 1.1f;
-        boss.cd = 2.3f;
+        boss.cd = 2.0f;
       } else if (boss.rot == 1) {
         /* the fireball: it rolls low, so a jump clears it */
         fball.x = boss.x + (p.x > boss.x ? 10.0f : -10.0f);
@@ -914,7 +949,7 @@ static void update_boss(float dt) {
         fball.vx = (p.x > boss.x ? 1.0f : -1.0f) * 92.0f;
         fball.life = 4.0f;
         fball.live = 1;
-        boss.cd = 2.4f;
+        boss.cd = 1.9f;
       } else {
         /* the shadow clones: only one of the three is real */
         for (i = 0; i < MAX_CLONES; i++) {
@@ -922,7 +957,7 @@ static void update_boss(float dt) {
           clones[i].life = 6.5f;
           clones[i].fire_cd = 0.5f + (float)i * 0.35f;
         }
-        boss.cd = 2.6f;
+        boss.cd = 2.3f;
       }
       boss.rot = (boss.rot + 1) % 3;
     }
@@ -941,8 +976,8 @@ static void update_boss(float dt) {
     boss.cd -= sdt;
     if (boss.cd <= 0.0f) {
       boss.spell = boss.rot & 1;  /* hearts, then the kiss, then hearts */
-      boss.cast_t = 0.7f;
-      boss.cd = 2.2f;
+      boss.cast_t = 0.75f;
+      boss.cd = 1.3f;
       boss.rot = (boss.rot + 1) % 2;
     }
   } else if (boss.kind == 5) {
@@ -960,7 +995,7 @@ static void update_boss(float dt) {
     if (boss.cd <= 0.0f) {
       boss.spell = boss.rot;
       boss.cast_t = 0.9f;
-      boss.cd = 2.4f;
+      boss.cd = 1.15f;
       boss.rot = (boss.rot + 1) % 3;
     }
   } else {
@@ -974,9 +1009,9 @@ static void update_boss(float dt) {
          * rolls low along the planks, though: a jump clears it. */
         if (p.on_ground) {
           if (has_bridge) {
-            if (p.x > bridge_x0 - 20.0f && p.x < bridge_x1 + 20.0f) hurt(1);
+            if (p.x > bridge_x0 - 20.0f && p.x < bridge_x1 + 20.0f) hurt_from(1, HIT_STEAM);
           } else if (ad < 170.0f) {
-            hurt(1);
+            hurt_from(1, HIT_STEAM);
           }
         }
       }
@@ -1147,7 +1182,7 @@ static void update_play(float dt, GameInput in, int jump_pressed, int action_pre
     if (p.invuln <= 0) {
       float sp_gy = ground_y(sp->x);
       if (fabsf(p.x - sp->x) < 9.0f && p.y > sp_gy - 14.0f && p.y < sp_gy + 2.0f) {
-        hurt(1);
+        hurt_from(1, HIT_SPIDER);
       }
     }
     {
@@ -1688,6 +1723,34 @@ static uint16_t hp_colour(float frac) {
   return to565(0xFF4A3C);
 }
 
+/* The line under the road: what is already on the board first, and then what
+ * the keeper is gathering. Both come before the blow, so every attack has a
+ * word on the screen before it can land. */
+static const char *hud_hint(void) {
+  int i;
+  if (!boss.alive || !boss.active) return 0;
+  if (boss.kind == 2 && boss.steam_t > 0.0f) return "STEAM COMING - JUMP IT";
+  if (fball.live) return "FIREBALL - JUMP IT";
+  if (wave.live) return "THE WAVE - JUMP IT";
+  if (storm.live) return "TORNADO - RUN";
+  for (i = 0; i < MAX_BOLTS; i++)
+    if (bolts[i].live && bolts[i].kind == 2) return "FISH - MIND THE GAPS";
+  for (i = 0; i < MAX_BOLTS; i++)
+    if (bolts[i].live && bolts[i].kind == 0) return "HEARTS - JUMP THEM";
+  for (i = 0; i < MAX_BOLTS; i++)
+    if (bolts[i].live && bolts[i].kind == 1) return "A KISS - STEP ASIDE";
+  if (boss.cast_t > 0.0f) {
+    if (boss.kind == 4)
+      return boss.spell ? "A KISS GATHERS" : "HEARTS GATHER";
+    if (boss.kind == 5) {
+      if (boss.spell == 0) return "THE WAVE GATHERS - JUMP IT";
+      if (boss.spell == 1) return "A TORNADO GATHERS - RUN";
+      return "THE SKY GATHERS FISH";
+    }
+  }
+  return 0;
+}
+
 static void draw_hud(void) {
   char buf[16];
   int i;
@@ -1734,14 +1797,9 @@ static void draw_hud(void) {
   buf[7] = 0;
   text(buf, W - 6 - text_w(buf, 1), 13, 1, to565(0x9FB4C4));
 
-  if (boss.alive && boss.active && boss.kind == 2 && boss.steam_t > 0.0f) {
-    text_center("STEAM COMING - JUMP IT", H - 12, 1, to565(0xFFE0A0));
-  } else if (fball.live) {
-    text_center("FIREBALL - JUMP IT", H - 12, 1, to565(0xFFB066));
-  } else if (wave.live) {
-    text_center("THE WAVE - JUMP IT", H - 12, 1, to565(0x9FE0F0));
-  } else if (storm.live) {
-    text_center("TORNADO - RUN", H - 12, 1, to565(0x9FE0F0));
+  {
+    const char *hint = hud_hint();
+    if (hint) text_center(hint, H - 12, 1, to565(0xFFE0A0));
   }
 
   if (banner > 0.0f) {
@@ -2021,6 +2079,61 @@ void game_test_warp(int stage, int keeper) {
 }
 
 /* Host harness only: what of a keeper's weather is on the board right now. */
+/* Host tools only: the board as a controller can see it. The duel harness
+ * plays with these the way a person plays with their eyes. */
+float game_test_boss_x(void) { return boss.x; }
+float game_test_player_y(void) { return p.y; }
+int game_test_player_air(void) { return !p.on_ground; }
+float game_test_cam(void) { return cam; }
+int game_test_last_hit(void) { return last_hit_src; }
+int game_test_hits(void) { return hits_taken; }
+
+int game_test_fball(float *x, float *vx) {
+  if (!fball.live) return 0;
+  if (x) *x = fball.x;
+  if (vx) *vx = fball.vx;
+  return 1;
+}
+
+int game_test_wave(float *x, int *dir) {
+  if (!wave.live) return 0;
+  if (x) *x = wave.x;
+  if (dir) *dir = wave.dir;
+  return 1;
+}
+
+int game_test_storm(float *x) {
+  if (!storm.live) return 0;
+  if (x) *x = storm.x;
+  return 1;
+}
+
+int game_test_arrows(float *xs, float *ys, int cap) {
+  int i, n = 0;
+  for (i = 0; i < MAX_ARROWS && n < cap; i++) {
+    if (!arrows[i].live) continue;
+    xs[n] = arrows[i].x;
+    ys[n] = arrows[i].y;
+    n++;
+  }
+  return n;
+}
+
+int game_test_bolts(float *xs, float *ys, float *vxs, float *vys, int *kinds,
+                    int cap) {
+  int i, n = 0;
+  for (i = 0; i < MAX_BOLTS && n < cap; i++) {
+    if (!bolts[i].live) continue;
+    xs[n] = bolts[i].x;
+    ys[n] = bolts[i].y;
+    vxs[n] = bolts[i].vx;
+    vys[n] = bolts[i].vy;
+    kinds[n] = bolts[i].kind;
+    n++;
+  }
+  return n;
+}
+
 int game_test_fx(int which) {
   int i, n = 0;
   if (which == 1) return wave.live;

@@ -68,11 +68,13 @@ and cannot be walked past.
   THE FOREST FAIRY         first of the three. She
                            hovers out of reach and lets the wood fight for
                            her:
-                             POISONED ARROWS   six of them come out of the
+                             POISONED ARROWS   eight of them come out of the
                                                canopy over wherever she
-                                               stands. Standing still is
-                                               what gets her hit: keep
-                                               moving and they fall behind.
+                                               stands, even to either side,
+                                               and fall for a full second.
+                                               Standing still is what gets
+                                               her hit: a walk out of the
+                                               band, either way, clears it.
                              A FIREBALL        rolls along the ground after
                                                her and takes a heart unless
                                                she is in the air — jump it,
@@ -84,20 +86,25 @@ and cannot be walked past.
                                                half. Only the bright one
                                                takes a shard.
                            Her bar is longer than the first two keepers':
-                           twelve hits against their nine.
+                           twenty-two hits against their nine.
 
   THE LOVE GODDESS         second of the three. She hovers just off the
                            ground, crowned and pink, and throws:
                              SHOOTING LOVE     three hearts in a fan, aimed
-                                               at wherever she stands. Move,
-                                               and the fan misses behind her.
-                             A POISONED KISS   one kiss, thrown underhand,
-                                               so it arcs and comes down on
-                                               her mark. Its vapour is green.
-                           Fourteen hits.
+                                               at her chest. The fan is a
+                                               wall, not a spread to thread:
+                                               standing still takes all
+                                               three, and one jump takes the
+                                               whole fan over.
+                             A POISONED KISS   one kiss, lobbed over that
+                                               wall, so it arcs high and
+                                               comes down on her mark. Its
+                                               vapour is green, and a step
+                                               aside is its whole answer.
+                           Twenty-four hits.
 
   THE OCEAN RAGE GOD       last of the three, and the longest bar of the
-                           game at sixteen hits. He stands on the road with
+                           game at twenty-eight hits. He stands on the road with
                            a coral crown and a trident, and calls:
                              THE GREAT WAVE    one wall of water runs the
                                                glade low. It rolls along the
@@ -229,10 +236,54 @@ thrown: the hearts fan, the arcing kiss, the rolling wave, the tornado and
 the rain of fishes all appeared on the board, and each of them took a heart
 from her where it caught her.
 
+Watching is not playing, though, and a target that never moves makes every
+keeper look safe. A second harness fights them for real:
+
+  ./build-host.sh --duel
+
+Its bot only notices what the camera shows, thinks five times a second (a
+fifth of a second of reaction), holds a fighting distance, jumps what runs
+along the road, steps out of the columns that fall on it, steps aside from
+the lobbed kiss and taps the shard button instead of holding it. It plays
+each keeper alone with a whole bar, then the three of them in one breath
+with her life carried from one to the next, then does the sequence again
+with slower hands (a tenth of a second more to see each thing, and the
+button hit a quarter as often).
+
+The numbers it reports are the ones the tuning was set from:
+
+  clean hands   fairy     199 frames  6.6 s
+                goddess   225 frames  7.5 s   (one kiss got through)
+                ocean     269 frames  9.0 s
+                the three: 693 frames, 23.1 s, out on 2 of 3 hearts
+
+  slower hands  fairy     271 frames  9.0 s
+                goddess   293 frames  9.8 s   (a heart and a kiss)
+                ocean     406 frames 13.5 s
+                the three: 970 frames, 32.3 s, out on 1 of 3 hearts
+
+Neither run dies, and every blow in them is booked against an aimed shot
+of the Love Goddess: nothing else lands on a player who is watching. That
+is the point of the sequence — every attack has a written answer that
+works, the answers are different for each of them (a jump, a step, a walk
+out of a band, a run out of a column), and the line under the road says
+which one is coming before it can land. What gets a person is missing the
+answer under pressure, not an attack with no answer.
+
+The tuning that came out of it: the wilds' bars are twenty-two, twenty-four
+and twenty-eight hits; the fairy casts every two seconds; the goddess
+gathers for three quarters of a second and casts every two; the ocean god
+gathers for nearly a second and casts every two. The fairy's arrow band was
+narrowed to 56 pixels and slowed to a full-second fall, because at its first
+width and speed a player caught in the middle could not walk out in time.
+The hearts' fan was tightened to a hand's width and the kiss re-aimed: it
+had been thrown slightly downward and landed short of her every time.
+
 FILES
 -----
   TheLastJourney/game.c        engine, levels, physics, drawing
   TheLastJourney/game.h        public API and framebuffer size
   TheLastJourney/TheLastJourney.ino   ESP32 + TFT_eSPI wrapper
   host/main_host.c             desktop harness and frame dumper
-  build-host.sh                builds and runs the harness
+  host/wilds_duel.c            a controller that fights the three keepers
+  build-host.sh                builds and runs either harness

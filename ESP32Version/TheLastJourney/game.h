@@ -52,6 +52,22 @@ void game_test_warp(int stage, int keeper);
 /* Host harness only: live hearts + kisses + fish (0), wave (1), storm (2),
  * hearts (3), kisses (4) or fish (5) on the board right now. */
 int game_test_fx(int which);
+/* Host harness only: the board as a controller can see it, so a bot can
+ * fight the keepers with real input instead of standing still. */
+float game_test_boss_x(void);
+float game_test_player_y(void);   /* her feet, for checking a jump clear */
+int game_test_player_air(void);   /* 1 while she is off the ground */
+float game_test_cam(void);
+int game_test_last_hit(void);   /* 0 none, 1 arrow, 2 fireball, 3 heart,
+                                 * 4 kiss, 5 fish, 6 wave, 7 storm, 8 claw,
+                                 * 9 steam, 10 a spider */
+int game_test_hits(void);       /* blows that got through in all */
+int game_test_fball(float *x, float *vx);
+int game_test_wave(float *x, int *dir);
+int game_test_storm(float *x);
+int game_test_arrows(float *xs, float *ys, int cap);
+int game_test_bolts(float *xs, float *ys, float *vxs, float *vys, int *kinds,
+                    int cap);
 #endif
 
 /* Extras for host tools and tests. */
