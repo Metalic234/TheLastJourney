@@ -243,7 +243,19 @@ static void chain(void) {
 
   for (f = 0; f < FIGHT_LIMIT * 3; f++) {
     int kind;
-    if (game_state() == 2) { death = 1; break; }
+    if (game_state() == 2) {
+      /* she fell in the middle of a keeper: that fight still counts */
+      if (seg < 3) {
+        s[seg].kind = cur;
+        s[seg].frames = f - seg_start;
+        s[seg].hp_in = hp_in;
+        s[seg].hp_out = game_hp();
+        s[seg].hits = game_test_hits() - hits_in;
+        seg++;
+      }
+      death = 1;
+      break;
+    }
     kind = game_boss_kind();
     if (kind != cur) {
       s[seg].kind = cur;

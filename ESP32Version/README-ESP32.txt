@@ -279,8 +279,8 @@ The numbers it reports are the ones the tuning was set from:
 
   slower hands  fairy     280 frames  9.3 s
                 goddess   296 frames  9.9 s   (one kiss)
-                ocean      died 576 frames (19.2 s) into the run, on the
-                           tide's rain of fishes
+                ocean     374 frames 12.5 s   (two fishes) SHE FELL
+                the three: 950 frames, 31.7 s, out at the tide
 
 The clean run is never touched by the tide: played properly the last keeper
 is dodgeable end to end, and it still takes the longest of the three — half
