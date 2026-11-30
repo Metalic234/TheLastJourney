@@ -21,7 +21,8 @@
 #define MAX_MEM 4
 #define MAX_ARROWS 8
 #define MAX_CLONES 2
-#define MAX_BOLTS 12
+#define MAX_BOLTS 16
+#define MAX_FISH 7
 #define KEEPERS 3
 #define GND_STEP 2
 #define GND_MAX 1600
@@ -181,8 +182,9 @@ static Fireball fball;
 static Clone clones[MAX_CLONES];
 
 /* ---- the love and the tide -------------------------------------------- */
-/* Twelve bolts in all: the Love Goddess' hearts and kisses and the ocean's
- * fish share one pool, because only one keeper of the three ever stands. */
+/* Sixteen bolts in all: the Love Goddess' hearts and kisses and the ocean's
+ * fish share one pool, because only one keeper of the three ever stands. Two
+ * rains of seven fishes are what the tide throws at its worst. */
 typedef struct {
   float x, y, vx, vy, life;
   int kind;   /* 0 heart, 1 kiss, 2 fish */
@@ -200,8 +202,16 @@ typedef struct {
 } Storm;
 
 static Bolt bolts[MAX_BOLTS];
-static Wave wave;
+/* The great wave comes in two crests: the swell and the backwash behind it.
+ * One jump clears one crest and lands in the trough, so the second crest is
+ * a second jump, never a wall. */
+static Wave wave, wave2;
 static Storm storm;
+/* The rain of fishes is aimed once and falls twice in the same columns, so
+ * the gap between them is the answer both times. */
+static float fish_col[MAX_FISH];
+static int fish_n;
+static float fish_t;
 
 static float cam;
 static int state; /* 0 play, 1 clear, 2 dead, 3 end, 4 shop, 5 menu */
@@ -702,7 +712,10 @@ static void clear_weather(void) {
   for (i = 0; i < MAX_BOLTS; i++) bolts[i].live = 0;
   fball.live = 0;
   wave.live = 0;
+  wave2.live = 0;
   storm.live = 0;
+  fish_n = 0;
+  fish_t = 0.0f;
 }
 
 static void bolt_spawn(int kind, float x, float y, float vx, float vy, float life) {
@@ -745,29 +758,71 @@ static void love_cast(void) {
   boss.spell = 0;
 }
 
-/* THE GREAT WAVE runs the glade low, THE TORNADO stands where she was, and
- * THE RAIN OF FISHES falls over the whole of it. */
+/* THE GREAT WAVE runs the glade low and comes back for her; THE TORNADO
+ * takes a column of the glade away for a while; THE RAIN OF FISHES falls
+ * twice in the same seven columns. Every one of the three still has one
+ * answer she can always give: jump a crest, step out of the column, stand in
+ * a gap. */
 static void ocean_cast(void) {
   int i;
   if (boss.spell == 0) {
-    wave.x = boss.x + (float)boss.facing * 18.0f;
+    float from;
+    /* The swell, then the sea throwing it back a breath later. The crests
+     * are 236 px apart, a second and three fifths: one jump clears one crest
+     * and lands with the road clear before the backwash reaches her, so the
+     * wave is two jumps and never one jump that is half a beat short. */
+    from = boss.x + (float)boss.facing * 18.0f;
+    /* A crest is never born in her lap: if the tide has closed on her, or
+     * catches her in the air, the swell starts a full second out so she
+     * always has the landing and the jump in hand. */
+    if (fabsf(from - p.x) < 150.0f) from = p.x - (float)boss.facing * 150.0f;
+    wave.x = clampf(from, 8.0f, stage_len - 8.0f);
     wave.dir = boss.facing;
     wave.life = 3.4f;
     wave.hit = 0;
     wave.live = 1;
+    wave2.x = clampf(wave.x - (float)boss.facing * 236.0f, 8.0f, stage_len - 8.0f);
+    wave2.dir = boss.facing;
+    wave2.life = 5.0f;
+    wave2.hit = 0;
+    wave2.live = 1;
   } else if (boss.spell == 1) {
-    storm.x = clampf(p.x + (p.x > boss.x ? 26.0f : -26.0f), 20.0f, stage_len - 20.0f);
-    storm.life = 4.0f;
-    storm.tick = 0.5f;
+    /* It takes the road where she stands and keeps it for five seconds: one
+     * step out of the column is the whole answer, and staying in it is paid
+     * for at almost two hits a second. */
+    storm.x = clampf(p.x + (p.x > boss.x ? 22.0f : -22.0f), 20.0f, stage_len - 20.0f);
+    storm.life = 5.0f;
+    storm.tick = 0.55f;
     storm.live = 1;
   } else {
-    for (i = 0; i < 6; i++) {
-      float fx = clampf(p.x - 75.0f + (float)i * 30.0f, 14.0f, stage_len - 14.0f);
-      bolt_spawn(2, fx, -10.0f - (float)(i & 1) * 8.0f,
-                 (float)((i & 1) ? 10 : -10), 150.0f + (float)(i % 3) * 20.0f, 4.5f);
+    /* Seven columns, twenty-eight apart, straight down: a gap of fourteen
+     * clear pixels held for the whole fall. The same seven fall again 0.6 s
+     * later, so the gap is the answer twice and a step out of it is not. */
+    fish_n = MAX_FISH;
+    for (i = 0; i < MAX_FISH; i++) {
+      float fx = clampf(p.x - 84.0f + (float)i * 28.0f, 14.0f, stage_len - 14.0f);
+      fish_col[i] = fx;
+      bolt_spawn(2, fx, -12.0f - (float)(i & 1) * 9.0f, 0.0f,
+                 170.0f + (float)(i % 3) * 20.0f, 4.5f);
     }
+    fish_t = 0.62f;
   }
   boss.spell = 0;
+}
+
+/* A crest runs the glade low: it is jumped, never outrun. */
+static void step_wave(Wave *w, float dt) {
+  float crest;
+  w->x += (float)w->dir * 148.0f * dt;
+  w->life -= dt;
+  crest = ground_y(w->x) - 6.0f;
+  if (!w->hit && p.invuln <= 0.0f && fabsf(p.x - w->x) < 13.0f
+      && p.y > crest - 4.0f) {
+    w->hit = 1;
+    hurt_from(1, HIT_WAVE);
+  }
+  if (w->life <= 0.0f || w->x < 6.0f || w->x > stage_len - 6.0f
+      || ground_y(w->x) > 300.0f) w->live = 0;
 }
 
 /* Poisoned arrows fall where she stands, the fireball rolls along the ground
@@ -817,6 +872,17 @@ static void update_weather(float dt) {
     }
   }
 
+  /* the second rain, falling in the columns the first one chose */
+  if (fish_t > 0.0f) {
+    fish_t -= dt;
+    if (fish_t <= 0.0f) {
+      for (i = 0; i < fish_n; i++)
+        bolt_spawn(2, fish_col[i], -18.0f - (float)(i & 1) * 9.0f, 0.0f,
+                   176.0f + (float)(i % 3) * 20.0f, 4.5f);
+      fish_n = 0;
+    }
+  }
+
   /* the love and the tide share the bolt pool */
   for (i = 0; i < MAX_BOLTS; i++) {
     Bolt *b = &bolts[i];
@@ -835,26 +901,15 @@ static void update_weather(float dt) {
     if (b->life <= 0.0f || b->x < 4.0f || b->x > stage_len - 4.0f
         || b->y > ground_y(b->x) + 2.0f || b->y > (float)H + 8.0f) b->live = 0;
   }
-  if (wave.live) {
-    float crest;
-    wave.x += (float)wave.dir * 132.0f * dt;
-    wave.life -= dt;
-    crest = ground_y(wave.x) - 6.0f;
-    if (!wave.hit && p.invuln <= 0.0f && fabsf(p.x - wave.x) < 13.0f
-        && p.y > crest - 4.0f) {
-      wave.hit = 1;
-      hurt_from(1, HIT_WAVE);
-    }
-    if (wave.life <= 0.0f || wave.x < 6.0f || wave.x > stage_len - 6.0f
-        || ground_y(wave.x) > 300.0f) wave.live = 0;
-  }
+  if (wave.live) step_wave(&wave, dt);
+  if (wave2.live) step_wave(&wave2, dt);
   if (storm.live) {
     storm.life -= dt;
     storm.tick -= dt;
     if (storm.tick <= 0.0f && p.invuln <= 0.0f
-        && fabsf(p.x - storm.x) < 16.0f
+        && fabsf(p.x - storm.x) < 17.0f
         && p.y > ground_y(storm.x) - 26.0f) {
-      storm.tick = 1.0f;
+      storm.tick = 0.85f;
       hurt_from(1, HIT_STORM);
     }
     if (storm.life <= 0.0f) storm.live = 0;
@@ -989,13 +1044,13 @@ static void update_boss(float dt) {
       else return;
     }
     if (ad > 150.0f) boss.x += (p.x > boss.x ? 1.0f : -1.0f) * 22.0f * sdt;
-    else if (ad < 78.0f) boss.x -= (p.x > boss.x ? 1.0f : -1.0f) * 16.0f * sdt;
+    else if (ad < 100.0f) boss.x -= (p.x > boss.x ? 1.0f : -1.0f) * 30.0f * sdt;
     boss.x = clampf(boss.x, boss.home - 90.0f, boss.home + 90.0f);
     boss.cd -= sdt;
     if (boss.cd <= 0.0f) {
       boss.spell = boss.rot;
-      boss.cast_t = 0.9f;
-      boss.cd = 1.15f;
+      boss.cast_t = 0.80f;
+      boss.cd = 0.78f;
       boss.rot = (boss.rot + 1) % 3;
     }
   } else {
@@ -1646,7 +1701,21 @@ static void draw_boss(void) {
 }
 
 /* The love and the tide, over the road she stands on. Hearts, kisses and fish
- * come out of one pool, and there is never more than one wave and one storm. */
+ * come out of one pool, and there is never more than two crests and one
+ * storm. */
+static void draw_one_wave(const Wave *w) {
+  int wx = (int)(w->x - cam);
+  int wy = (int)ground_y(w->x);
+  int s;
+  for (s = 0; s < 20; s++) {
+    int hw = 10 + s / 3;
+    rect(wx - hw, wy - 20 + s, hw * 2, 1,
+         s < 3 ? to565(0xDFF8F4) : s < 8 ? to565(0x4FA8C8) : to565(0x2A6A8A));
+  }
+  disc(wx + w->dir * 9, wy - 18, 4, to565(0xEAFAFF));
+  px(wx + w->dir * 13, wy - 20, to565(0xDFF8F4));
+}
+
 static void draw_weather(void) {
   int i;
   for (i = 0; i < MAX_BOLTS; i++) {
@@ -1683,18 +1752,8 @@ static void draw_weather(void) {
       px(bx + 1, by, to565(0x0A2030));
     }
   }
-  if (wave.live) {
-    int wx = (int)(wave.x - cam);
-    int wy = (int)ground_y(wave.x);
-    int s;
-    for (s = 0; s < 20; s++) {
-      int hw = 10 + s / 3;
-      rect(wx - hw, wy - 20 + s, hw * 2, 1,
-           s < 3 ? to565(0xDFF8F4) : s < 8 ? to565(0x4FA8C8) : to565(0x2A6A8A));
-    }
-    disc(wx + wave.dir * 9, wy - 18, 4, to565(0xEAFAFF));
-    px(wx + wave.dir * 13, wy - 20, to565(0xDFF8F4));
-  }
+  if (wave.live) draw_one_wave(&wave);
+  if (wave2.live) draw_one_wave(&wave2);
   if (storm.live) {
     int sx = (int)(storm.x - cam);
     int sy = (int)ground_y(storm.x);
@@ -1731,8 +1790,8 @@ static const char *hud_hint(void) {
   if (!boss.alive || !boss.active) return 0;
   if (boss.kind == 2 && boss.steam_t > 0.0f) return "STEAM COMING - JUMP IT";
   if (fball.live) return "FIREBALL - JUMP IT";
-  if (wave.live) return "THE WAVE - JUMP IT";
-  if (storm.live) return "TORNADO - RUN";
+  if (wave.live || wave2.live) return "THE WAVE - JUMP EACH CREST";
+  if (storm.live) return "TORNADO - STEP OUT OF IT";
   for (i = 0; i < MAX_BOLTS; i++)
     if (bolts[i].live && bolts[i].kind == 2) return "FISH - MIND THE GAPS";
   for (i = 0; i < MAX_BOLTS; i++)
@@ -1743,7 +1802,7 @@ static const char *hud_hint(void) {
     if (boss.kind == 4)
       return boss.spell ? "A KISS GATHERS" : "HEARTS GATHER";
     if (boss.kind == 5) {
-      if (boss.spell == 0) return "THE WAVE GATHERS - JUMP IT";
+      if (boss.spell == 0) return "THE WAVE GATHERS - TWICE";
       if (boss.spell == 1) return "A TORNADO GATHERS - RUN";
       return "THE SKY GATHERS FISH";
     }
@@ -2096,9 +2155,15 @@ int game_test_fball(float *x, float *vx) {
 }
 
 int game_test_wave(float *x, int *dir) {
-  if (!wave.live) return 0;
-  if (x) *x = wave.x;
-  if (dir) *dir = wave.dir;
+  /* whichever crest is nearest her: that is the one her eyes are on */
+  const Wave *w = 0;
+  if (wave.live && wave2.live)
+    w = fabsf(p.x - wave.x) <= fabsf(p.x - wave2.x) ? &wave : &wave2;
+  else if (wave.live) w = &wave;
+  else if (wave2.live) w = &wave2;
+  if (!w) return 0;
+  if (x) *x = w->x;
+  if (dir) *dir = w->dir;
   return 1;
 }
 
@@ -2136,7 +2201,7 @@ int game_test_bolts(float *xs, float *ys, float *vxs, float *vys, int *kinds,
 
 int game_test_fx(int which) {
   int i, n = 0;
-  if (which == 1) return wave.live;
+  if (which == 1) return wave.live || wave2.live;
   if (which == 2) return storm.live;
   for (i = 0; i < MAX_BOLTS; i++) {
     if (!bolts[i].live) continue;

@@ -105,19 +105,38 @@ and cannot be walked past.
 
   THE OCEAN RAGE GOD       last of the three, and the longest bar of the
                            game at twenty-eight hits. He stands on the road with
-                           a coral crown and a trident, and calls:
-                             THE GREAT WAVE    one wall of water runs the
-                                               glade low. It rolls along the
-                                               ground: a jump clears it.
-                             THE TORNADO       a spinning column stands where
-                                               she was a moment ago and takes
-                                               a heart every second she stays
-                                               in it. Running out of it is the
-                                               answer; it cannot be jumped.
-                             THE RAIN OF FISHES six fish fall out of the
-                                               sky across the whole glade.
-                                               Keep moving and they land
-                                               behind her.
+                           a coral crown and a trident, and calls the whole
+                           weather at once:
+                             THE GREAT WAVE    two walls of water, the swell
+                                               and then the sea throwing it
+                                               back a second and a half
+                                               later. Each runs the glade low
+                                               and a jump clears one crest;
+                                               the crests are set far enough
+                                               apart that one jump is never
+                                               asked to take both.
+                             THE TORNADO       a spinning column takes the
+                                               road where she stood and holds
+                                               it for five seconds, taking a
+                                               heart every second she stays
+                                               inside. One step out of the
+                                               column is the whole answer; it
+                                               cannot be jumped.
+                             THE RAIN OF FISHES seven fish fall in seven
+                                               columns with a gap between
+                                               each, and the same seven fall
+                                               again half a second later.
+                                               Stand in a gap, never on a
+                                               column, and stay there until
+                                               both rains are down.
+                           He gathers for four fifths of a second and casts
+                           every second and two thirds, faster than either
+                           keeper before him, so his weathers overlap: a crest
+                           can arrive while the sky is still open. Every
+                           attack still has its one written answer, and no
+                           crest is ever born closer than a full second of
+                           travel from her, so the answer is always on the
+                           screen before it is needed.
 
 Shards wear a keeper down; its health bar sits at the top of the screen.
 Each of them is worth a payout from the road's soul purse, and the road
@@ -205,17 +224,17 @@ At 40 MHz SPI the display update is roughly 25 ms, so the game is capped
 at 30 fps in the sketch. Lower FRAME_TIME to taste.
 
 The fourth road did not need a bigger board. As `size` reports it on the
-host build, static state is 123,392 bytes of .bss — 115,200 of them the
+host build, static state is 123,552 bytes of .bss — 115,200 of them the
 framebuffer — plus 868 bytes of initialised data. The whole game, every
 road and all
 five keepers ask for 288 bytes more than the three-road build did (the
 wilds' stage record, eight falling arrows, one fireball and two shadow
-clones), and the Love Goddess and the Ocean Rage God add 416 bytes on top of
-that: twelve shared bolts for hearts, kisses and fish, one wave, one storm
+clones), and the Love Goddess and the Ocean Rage God add 576 bytes on top of
+that: sixteen shared bolts for hearts, kisses and fish, two crests, one storm
 and the little they need to gather a spell. Their attacks were trimmed to
-the board: three hearts at a time, one kiss, six fish, one wave and one
-tornado, which is what a 320x180 screen can show and what 416 bytes can
-hold.
+the board: three hearts at a time, one kiss, seven fish falling twice in the
+same columns, two crests and one tornado, which is what a 320x180 screen can
+show and what 576 bytes can hold.
 
 TRY IT WITHOUT HARDWARE
 -----------------------
@@ -253,31 +272,42 @@ button hit a quarter as often).
 The numbers it reports are the ones the tuning was set from:
 
   clean hands   fairy     199 frames  6.6 s
-                goddess   225 frames  7.5 s   (one kiss got through)
-                ocean     269 frames  9.0 s
-                the three: 693 frames, 23.1 s, out on 2 of 3 hearts
+                goddess   236 frames  7.9 s
+                ocean     315 frames 10.5 s
+                the three: 703 frames, 23.4 s, out on 2 of 3 hearts
+                           (one kiss)
 
-  slower hands  fairy     271 frames  9.0 s
-                goddess   293 frames  9.8 s   (a heart and a kiss)
-                ocean     406 frames 13.5 s
-                the three: 970 frames, 32.3 s, out on 1 of 3 hearts
+  slower hands  fairy     280 frames  9.3 s
+                goddess   296 frames  9.9 s   (one kiss)
+                ocean      died 576 frames (19.2 s) into the run, on the
+                           tide's rain of fishes
 
-Neither run dies, and every blow in them is booked against an aimed shot
-of the Love Goddess: nothing else lands on a player who is watching. That
-is the point of the sequence — every attack has a written answer that
-works, the answers are different for each of them (a jump, a step, a walk
-out of a band, a run out of a column), and the line under the road says
-which one is coming before it can land. What gets a person is missing the
-answer under pressure, not an attack with no answer.
+The clean run is never touched by the tide: played properly the last keeper
+is dodgeable end to end, and it still takes the longest of the three — half
+again the fairy's fight. The slower run dies there, which is the point of
+putting him last.
+
+Every attack has a written answer that works, the answers are different for
+each of them (a jump for each crest, a step out of the tornado's column, a
+stand in a fish gap), and the line under the road says which one is coming
+before it can land. What gets a person is missing the answer under pressure,
+not an attack with no answer: the tide is the peak because it asks for two
+jumps in a row, a step, and a held gap inside ten seconds, not because any
+of its attacks is impossible.
 
 The tuning that came out of it: the wilds' bars are twenty-two, twenty-four
 and twenty-eight hits; the fairy casts every two seconds; the goddess
 gathers for three quarters of a second and casts every two; the ocean god
-gathers for nearly a second and casts every two. The fairy's arrow band was
-narrowed to 56 pixels and slowed to a full-second fall, because at its first
-width and speed a player caught in the middle could not walk out in time.
-The hearts' fan was tightened to a hand's width and the kiss re-aimed: it
-had been thrown slightly downward and landed short of her every time.
+gathers for four fifths of a second and casts every second and two thirds.
+The fairy's arrow band was narrowed to 56 pixels and slowed to a full-second
+fall, because at its first width and speed a player caught in the middle
+could not walk out in time. The hearts' fan was tightened to a hand's width
+and the kiss re-aimed: it had been thrown slightly downward and landed short
+of her every time. The tide's crests are set 236 pixels apart (a jump takes
+one, lands, and the backwash still gives half a second), no crest is born
+closer than 150 pixels to her, and the fish columns are 28 pixels apart so
+the gap between them is 14 clear pixels, wide enough to stand in and wide
+enough to see.
 
 FILES
 -----

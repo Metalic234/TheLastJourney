@@ -9,6 +9,7 @@
  * frames — a fifth of a second of reaction time.
  *
  *   ./build-host.sh --duel
+ *   DUEL_DEBUG=1 ./build-host.sh --duel   (adds what was on screen at each blow)
  *
  * It plays each keeper alone with a whole bar, then the three of them in one
  * breath with her life carried from one to the next, and prints the frames
@@ -16,12 +17,13 @@
  */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "game.h"
 
 #define ARROWS_CAP 8
-#define BOLTS_CAP 12
+#define BOLTS_CAP 16
 #define FIGHT_LIMIT 3600   /* two minutes a keeper, then we call it stuck */
 #define THINK_EVERY 6      /* five decisions a second */
 #define SHARD_TAP 9        /* the shard button is tapped every ninth frame */
@@ -29,6 +31,7 @@
 
 static int want_dir;       /* -1 left, 0 stand, 1 right for this window */
 static int want_jump;
+static int wave_jump_frame = -1000;  /* when she last jumped a crest */
 static int urgent;         /* hold the button and run */
 static int think_every = THINK_EVERY;  /* reaction, in frames */
 static int tap_every = SHARD_TAP;      /* how often the shard button is hit */
@@ -45,23 +48,16 @@ static int visible(float wx) {
   return wx > c - 10.0f && wx < (float)GAME_W + c + 10.0f;
 }
 
-/* Air that no fish is falling through. */
-static int clear_of(const float *col, int n, float x) {
-  int i;
-  for (i = 0; i < n; i++)
-    if (fabsf(x - col[i]) < 11.0f) return 0;
-  return 1;
-}
-
 /* One decision, held for the next six frames. The order is the order a
  * person would take them in: the thing that is about to land, then the thing
  * that is settling in, then the distance she wants. */
-static void think(float px) {
+static void think(float px, int frame) {
   float ax[ARROWS_CAP], ay[ARROWS_CAP];
   float bx[BOLTS_CAP], by[BOLTS_CAP], bvx[BOLTS_CAP], bvy[BOLTS_CAP];
   int bk[BOLTS_CAP];
   float bossx = game_test_boss_x();
   float fx, wx, sx;
+  int wd = 0;
   float g = game_ground_at(px);
   int na, nb, i;
   int hazard = 0;
@@ -73,11 +69,18 @@ static void think(float px) {
   na = game_test_arrows(ax, ay, ARROWS_CAP);
   nb = game_test_bolts(bx, by, bvx, bvy, bk, BOLTS_CAP);
 
-  /* what runs along the road: one jump clears the fireball and the wave */
+  /* what runs along the road: one jump clears the fireball and a crest. The
+   * crest is read a little early, the way a person reads a swell coming, and
+   * it is jumped once: a second press on the way down is how a body lands
+   * square on the next crest. */
   if (game_test_fball(&fx, 0) && visible(fx) && fabsf(px - fx) < 60.0f)
     want_jump = 1;
-  if (game_test_wave(&wx, 0) && visible(wx) && fabsf(px - wx) < 70.0f)
+  if (game_test_wave(&wx, &wd) && visible(wx) && fabsf(px - wx) < 88.0f
+      && (wx - px) * (float)wd < 0.0f   /* coming at her, not already past */
+      && frame - wave_jump_frame >= 24 && !game_test_player_air()) {
     want_jump = 1;
+    wave_jump_frame = frame;        /* one jump per crest, arms again on the drop */
+  }
 
   /* the tornado stands where she stood: standing still inside it is the only
    * way to lose to it */
@@ -101,26 +104,30 @@ static void think(float px) {
     }
   }
 
-  /* the rain of fishes: six columns, and the air between them */
+  /* the rain of fishes: seven columns and the gaps between them, falling
+   * twice where they fell. Once the sky is open the gaps are written for
+   * good, so the play is a short step into the nearest one and then no
+   * walking at all until the second rain is down. */
   if (!hazard) {
     float col[BOLTS_CAP];
     int n = 0;
+    float best = px, bestv = -1e9f;
+    float d;
     for (i = 0; i < nb; i++)
-      if (bk[i] == 2 && visible(bx[i]) && by[i] > -20.0f) col[n++] = bx[i];
-    if (n > 0 && !clear_of(col, n, px)) {
-      float best = px, bestd = 1e9f;
-      int k;
-      for (i = 0; i < n; i++) {
-        for (k = 0; k < 2; k++) {
-          float cand = col[i] + (k ? 13.0f : -13.0f);
-          if (!clear_of(col, n, cand)) continue;
-          if (fabsf(cand - px) < bestd) { bestd = fabsf(cand - px); best = cand; }
+      if (bk[i] == 2 && visible(bx[i]) && by[i] > -24.0f) col[n++] = bx[i];
+    if (n > 0) {
+      for (d = -30.0f; d <= 30.0f; d += 2.0f) {
+        float cand = px + d, near = 1e9f;
+        for (i = 0; i < n; i++) {
+          float gap = fabsf(cand - col[i]);
+          if (gap < near) near = gap;
         }
+        if (near > 9.0f) near = 9.0f;   /* anywhere well inside a gap is as good */
+        near -= 0.25f * fabsf(d);       /* but a short step is better than a long one */
+        if (near > bestv) { bestv = near; best = cand; }
       }
-      if (bestd < 1e8f) {
-        want_dir = best < px ? -1 : 1;
-        hazard = 1;
-      }
+      if (fabsf(best - px) > 2.0f) want_dir = best < px ? -1 : 1;
+      hazard = 1;                       /* hold the gap until the rain is down */
     }
   }
 
@@ -158,7 +165,7 @@ static void think(float px) {
 static void drive(int frame) {
   GameInput in;
   memset(&in, 0, sizeof(in));
-  if ((frame % think_every) == 0) think(game_player_x());
+  if ((frame % think_every) == 0) think(game_player_x(), frame);
   in.left = want_dir < 0;
   in.right = want_dir > 0;
   in.jump = want_jump;
@@ -187,6 +194,15 @@ static void duel(int keeper, int kind, const char *name) {
       last = game_test_hits();
       if (src >= 0 && src < 11) tally[src]++;
       if (first_hit < 0) first_hit = f;
+      if (getenv("DUEL_DEBUG")) {
+        float wx = 0.0f, sx = 0.0f;
+        int dr = 0, has = game_test_wave(&wx, &dr), st = game_test_storm(&sx);
+        float px = game_player_x();
+        fprintf(stderr, "    dbg f%d %s px%.0f air%d crest %.0f%s storm %.0f%s\n",
+                f, HIT_NAME[src], (double)px, game_test_player_air(),
+                (double)(has ? wx - px : 9999.0f), has ? "" : "-",
+                (double)(st ? sx - px : 9999.0f), st ? "" : "-");
+      }
     }
   }
 
