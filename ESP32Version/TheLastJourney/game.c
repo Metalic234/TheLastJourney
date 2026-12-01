@@ -2167,6 +2167,23 @@ int game_test_wave(float *x, int *dir) {
   return 1;
 }
 
+int game_test_waves(float *x1, int *d1, float *x2, int *d2) {
+  /* both crests of the tide, so a host tool can check the pair reads as a
+   * pair on a 320 px board */
+  int n = 0;
+  if (wave.live) {
+    if (x1) *x1 = wave.x;
+    if (d1) *d1 = wave.dir;
+    n++;
+  }
+  if (wave2.live) {
+    if (x2) *x2 = wave2.x;
+    if (d2) *d2 = wave2.dir;
+    n++;
+  }
+  return n;
+}
+
 int game_test_storm(float *x) {
   if (!storm.live) return 0;
   if (x) *x = storm.x;

@@ -64,6 +64,7 @@ int game_test_last_hit(void);   /* 0 none, 1 arrow, 2 fireball, 3 heart,
 int game_test_hits(void);       /* blows that got through in all */
 int game_test_fball(float *x, float *vx);
 int game_test_wave(float *x, int *dir);
+int game_test_waves(float *x1, int *d1, float *x2, int *d2); /* both crests */
 int game_test_storm(float *x);
 int game_test_arrows(float *xs, float *ys, int cap);
 int game_test_bolts(float *xs, float *ys, float *vxs, float *vys, int *kinds,

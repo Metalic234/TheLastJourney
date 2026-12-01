@@ -269,6 +269,18 @@ with her life carried from one to the next, then does the sequence again
 with slower hands (a tenth of a second more to see each thing, and the
 button hit a quarter as often).
 
+To see the tide rather than its numbers:
+
+  ./build-host.sh --shots
+
+which plays the same duel and keeps the best frame of each of the tide's
+attacks — the pair of crests at its widest on the screen, a crest under her
+as she jumps it, the column with her a step clear of it, the first fall of
+fishes and the moment the most of them are in the air — and writes them to
+frames/ocean/ as PPM at the pocket's own 320x180. It prints where the pair
+sits on the board too: at its best the two crests are 41 pixels clear of
+the frame's edges, and eight fishes are in the air at once.
+
 The numbers it reports are the ones the tuning was set from:
 
   clean hands   fairy     199 frames  6.6 s

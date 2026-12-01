@@ -10,6 +10,7 @@
  *
  *   ./build-host.sh --duel
  *   DUEL_DEBUG=1 ./build-host.sh --duel   (adds what was on screen at each blow)
+ *   ./build-host.sh --shots               (writes the tide's frames as PPM)
  *
  * It plays each keeper alone with a whole bar, then the three of them in one
  * breath with her life carried from one to the next, and prints the frames
@@ -41,6 +42,79 @@ static const char *HIT_NAME[11] = {
   "a poisoned kiss", "a fish out of the sky", "the great wave",
   "the tornado", "the tiger's claw", "the dragon's steam", "a spider",
 };
+
+/* ---- frames for the eye ------------------------------------------------ */
+/* Set DUEL_SHOTS=<dir> and the solo fight with the tide keeps the best frame
+ * of each of its attacks and writes them as PPM at the pocket's own 320x180,
+ * so the two crests and the two rains are judged as pictures and not as
+ * coordinates. */
+static const char *shot_dir;
+#define SHOT_SLOTS 5
+static const char *SHOT_TAG[SHOT_SLOTS] = {
+  "01_two_crests", "02_jump_crest", "03_tornado", "04_fish_first",
+  "05_fish_doubled",
+};
+static uint16_t shot_fb[SHOT_SLOTS][GAME_W * GAME_H];
+static int shot_score[SHOT_SLOTS];
+static int shot_frame[SHOT_SLOTS];
+static int pair_s1, pair_s2, pair_px;   /* the kept pair, in screen pixels */
+
+static void write_fb(const uint16_t *fb, const char *tag, int frame) {
+  char path[512];
+  FILE *f;
+  int x, y;
+  snprintf(path, sizeof(path), "%s/ocean_%s_f%04d.ppm", shot_dir, tag, frame);
+  f = fopen(path, "wb");
+  if (!f) return;
+  fprintf(f, "P6\n%d %d\n255\n", GAME_W, GAME_H);
+  for (y = 0; y < GAME_H; y++) {
+    for (x = 0; x < GAME_W; x++) {
+      uint16_t c = fb[y * GAME_W + x];
+      unsigned char rgb[3];
+      rgb[0] = (unsigned char)(((c >> 11) & 0x1F) * 255 / 31);
+      rgb[1] = (unsigned char)(((c >> 5) & 0x3F) * 255 / 63);
+      rgb[2] = (unsigned char)((c & 0x1F) * 255 / 31);
+      fwrite(rgb, 1, 3, f);
+    }
+  }
+  fclose(f);
+  printf("      shot %-15s frame %4d  %s\n", tag, frame, path);
+}
+
+/* keep the best frame so far for a slot; the score says what "best" means */
+static void keep(int slot, int frame, int score) {
+  if (!shot_dir || score <= shot_score[slot]) return;
+  shot_score[slot] = score;
+  shot_frame[slot] = frame;
+  memcpy(shot_fb[slot], game_framebuffer(), sizeof(shot_fb[slot]));
+}
+
+static void dump_shots(void) {
+  int i;
+  if (!shot_dir) return;
+  for (i = 0; i < SHOT_SLOTS; i++) {
+    if (shot_score[i] <= 0) {
+      printf("      no frame kept for %s\n", SHOT_TAG[i]);
+      continue;
+    }
+    write_fb(shot_fb[i], SHOT_TAG[i], shot_frame[i]);
+  }
+}
+
+/* how many fish are on the board and inside the frame right now */
+static int fish_on_screen(void) {
+  float bx[BOLTS_CAP], by[BOLTS_CAP], bvx[BOLTS_CAP], bvy[BOLTS_CAP];
+  int bk[BOLTS_CAP], n, i, seen = 0;
+  float cam = game_test_cam();
+  n = game_test_bolts(bx, by, bvx, bvy, bk, BOLTS_CAP);
+  for (i = 0; i < n; i++) {
+    if (bk[i] != 2) continue;
+    if (bx[i] - cam < 2.0f || bx[i] - cam > (float)GAME_W - 2.0f) continue;
+    if (by[i] < 4.0f || by[i] > game_ground_at(bx[i]) - 12.0f) continue;
+    seen++;
+  }
+  return seen;
+}
 
 /* Only what the camera shows reaches a player's eyes. */
 static int visible(float wx) {
@@ -177,6 +251,7 @@ static void drive(int frame) {
 static void duel(int keeper, int kind, const char *name) {
   int f, hits0 = 0, hp0, last, death = 0, down = 0, first_hit = -1;
   int tally[11];
+  int got_jump = 0, got_storm = 0, got_first_rain = 0;
 
   memset(tally, 0, sizeof(tally));
   game_test_warp(3, keeper);
@@ -189,6 +264,59 @@ static void duel(int keeper, int kind, const char *name) {
     if (game_boss_kind() != kind) { down = 1; break; }   /* the next one stepped in */
     if (game_boss_hp() <= 0) { down = 1; break; }        /* the last one fell */
     drive(f);
+
+    /* the tide's frames: the pair of crests, a crest being jumped, the column
+     * she has just stepped out of, and the rain, once and doubled */
+    if (shot_dir && kind == 5) {
+      float x1 = 0.0f, x2 = 0.0f, sx = 0.0f, px = game_player_x();
+      int d1 = 0, d2 = 0, nw, fish;
+      float camv = game_test_cam();
+      nw = game_test_waves(&x1, &d1, &x2, &d2);
+
+      /* the pair, scored by how far both crests sit from the frame's edges:
+       * the wider the better, and none of it cut off */
+      if (nw == 2) {
+        float s1 = x1 - camv, s2 = x2 - camv;
+        float lo = s1 < s2 ? s1 : s2, hi = s1 > s2 ? s1 : s2;
+        int margin = (int)(lo < (float)GAME_W - hi ? lo : (float)GAME_W - hi);
+        if (margin > 0) {
+          if (margin > shot_score[0]) {
+            pair_s1 = (int)s1;
+            pair_s2 = (int)s2;
+            pair_px = (int)(px - camv);
+          }
+          keep(0, f, margin);
+        }
+      }
+
+      /* a crest under her feet, late in the jump, with the road ahead clear */
+      if (!got_jump && nw > 0 && game_test_player_air() && px > 24.0f) {
+        float d = fabsf(px - x1);
+        if (nw == 2 && fabsf(px - x2) < d) d = fabsf(px - x2);
+        if (d < 18.0f && x1 - camv > 20.0f && x1 - camv < (float)GAME_W - 20.0f) {
+          got_jump = 1;
+          keep(1, f, 1);
+        }
+      }
+
+      /* the column, with her one step clear of it and still on the board */
+      if (!got_storm && game_test_storm(&sx)
+          && sx - camv > 24.0f && sx - camv < (float)GAME_W - 24.0f
+          && fabsf(px - sx) > 18.0f && fabsf(px - sx) < 40.0f) {
+        got_storm = 1;
+        keep(2, f, 1);
+      }
+
+      /* the rain: the first fall, then the most fish ever on the board at
+       * once, which is the two falls sharing their columns */
+      fish = fish_on_screen();
+      if (fish >= 6 && !got_first_rain) {
+        got_first_rain = 1;   /* a whole first fall of seven columns */
+        keep(3, f, 1);
+      }
+      keep(4, f, fish);
+    }
+
     if (game_test_hits() != last) {
       int src = game_test_last_hit();
       last = game_test_hits();
@@ -219,6 +347,14 @@ static void duel(int keeper, int kind, const char *name) {
     if (!any) printf("      nothing got through\n");
     if (first_hit >= 0)
       printf("      first blow at %.1f s\n", (double)first_hit / 30.0);
+  }
+  if (shot_dir && kind == 5) {
+    if (shot_score[0] > 0)
+      printf("      the pair: crests at screen x %d and %d, player x %d\n",
+             pair_s1, pair_s2, pair_px);
+    printf("      best crest margin %d px, most fish in frame at once %d\n",
+           shot_score[0], shot_score[4]);
+    dump_shots();
   }
 }
 
@@ -317,12 +453,16 @@ int main(void) {
   int k;
 
   game_init();
+  shot_dir = getenv("DUEL_SHOTS");
   printf("THE VERDANT WILDS - three keepers, one controller\n");
   printf("on-screen only, %d-frame reaction, shard tap every %d frames\n\n",
          THINK_EVERY, SHARD_TAP);
 
   printf("each keeper alone, whole bar:\n");
-  for (k = 0; k < 3; k++) duel(KEEP[k], KIND[k], NAME[k]);
+  for (k = 0; k < 3; k++) {
+    duel(KEEP[k], KIND[k], NAME[k]);
+    if (k == 2) shot_dir = 0;   /* only the tide's solo fight is captured */
+  }
 
   printf("\n");
   chain();
