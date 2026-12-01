@@ -281,6 +281,19 @@ frames/ocean/ as PPM at the pocket's own 320x180. It prints where the pair
 sits on the board too: at its best the two crests are 41 pixels clear of
 the frame's edges, and eight fishes are in the air at once.
 
+Those frames are what the tide's art is judged on, and the first pass of it
+failed at this size: the crest was a pale symmetrical mound that read as a
+snowdrift, and the tornado a faint dome with dots above it. Both were redrawn
+without touching a single hit window. The crest is now a breaking wave — a
+long swell behind, a short steep face, and a three-pixel foam lip thrown
+forward over open air with water falling off it, dark-outlined so it holds
+off the bright glade. The tornado is drawn solid across the seventeen pixels
+either side of its centre that she is actually hurt in, and its rain winds up
+the column in two bands under a cloud wider than the column itself, so the
+picture and the blow are the same size. Nothing about the timing, the two
+hundred and thirty-six pixels between the crests or the fourteen-pixel fish
+gaps moved: the duel's numbers are the same to the frame.
+
 The numbers it reports are the ones the tuning was set from:
 
   clean hands   fairy     199 frames  6.6 s

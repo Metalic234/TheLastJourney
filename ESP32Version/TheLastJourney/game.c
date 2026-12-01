@@ -1703,17 +1703,85 @@ static void draw_boss(void) {
 /* The love and the tide, over the road she stands on. Hearts, kisses and fish
  * come out of one pool, and there is never more than two crests and one
  * storm. */
+/* the height of the water c pixels along the crest from its peak: a long
+ * climb from behind, then a short steep face that ends in the road, which is
+ * what leaves the air for the lip to hang over */
+static int wave_h(int c) {
+  if (c <= 6) return 24 - (6 - c) * 2 / 3;
+  return 24 - (c - 6) * (c - 6) / 2;
+}
+
 static void draw_one_wave(const Wave *w) {
+  static const signed char SPRAY[9][2] = {
+    { 12, -27 }, { 17, -24 }, { 22, -20 }, { 15, -30 }, { 26, -16 },
+    {  9, -22 }, { 20, -29 }, { 25, -30 }, { 29, -24 },
+  };
   int wx = (int)(w->x - cam);
   int wy = (int)ground_y(w->x);
-  int s;
-  for (s = 0; s < 20; s++) {
-    int hw = 10 + s / 3;
-    rect(wx - hw, wy - 20 + s, hw * 2, 1,
-         s < 3 ? to565(0xDFF8F4) : s < 8 ? to565(0x4FA8C8) : to565(0x2A6A8A));
+  int d = w->dir >= 0 ? 1 : -1;
+  int c, k;
+  if (wx < -46 || wx > W + 46) return;
+
+  /* The water itself: a long swell climbing from behind to the peak, then a
+   * short steep face. Nothing is drawn where the face has run out, so the lip
+   * below hangs over open air: a mound has no such gap, and the gap is what
+   * makes this read as water instead of as a hill. */
+  for (c = -24; c <= 22; c++) {
+    int h = wave_h(c);
+    if (h < 3) continue;
+    rect(wx + d * c, wy - h, 1, h, to565(0x0C3450));
+    rect(wx + d * c, wy - h + 1, 1, h - 1,
+         c < -4 ? to565(0x1E5C86) : to565(0x2F8CBC));
   }
-  disc(wx + w->dir * 9, wy - 18, 4, to565(0xEAFAFF));
-  px(wx + w->dir * 13, wy - 20, to565(0xDFF8F4));
+
+  /* Lighter bands running with the swell inside the water, so the blue mass
+   * is moving water and not a filled triangle. */
+  for (k = 0; k < 3; k++) {
+    for (c = -18 + k; c <= 16; c++) {
+      int h = wave_h(c);
+      int yy = wy - h + 4 + k * 5;
+      if (h > 3 && yy < wy - 3) px(wx + d * c, yy, to565(0x4FA0C8));
+    }
+  }
+
+  /* The foam on the peak itself, so the lip below grows out of white water
+   * and not out of nothing. */
+  for (c = -4; c <= 7; c++) {
+    int h = wave_h(c);
+    if (h < 3) continue;
+    rect(wx + d * c, wy - h, 1, 2, to565(0xF2FFFF));
+  }
+
+  /* The lip, thrown forward off the peak and hooking out over open air. It is
+   * three pixels thick and outlined, because at this size a one-pixel edge of
+   * white reads as a scratch on the screen. Water falls off its underside in
+   * two curtains, which ties it to the face below without closing the gap. */
+  for (k = -3; k <= 18; k++) {
+    int lx = wx + d * (2 + k);
+    int ly = wy - 25 + (k * k) / 34;
+    px(lx, ly - 1, to565(0x0C3450));            /* its edge against the sky */
+    px(lx, ly, to565(0xF2FFFF));                /* foam along it */
+    px(lx, ly + 1, to565(0xF2FFFF));
+    px(lx, ly + 2, to565(0xBFE3F4));
+    if (k == 8 || k == 14) {                    /* the two curtains */
+      int j;
+      for (j = 3; j < 9; j++)
+        if (j % 2) px(lx, ly + j, to565(0xDFF4FF));
+        else px(lx, ly + j, to565(0x9FD4E8));
+    }
+  }
+  /* foam spilling off the end of the lip */
+  for (k = 0; k < 5; k++)
+    px(wx + d * (21 + k), wy - 15 + k * 2, k < 2 ? to565(0xF2FFFF) : to565(0xBFE3F4));
+
+  /* Foam torn off the lip and thrown on ahead of it. */
+  for (k = 0; k < 9; k++) {
+    int sx2 = wx + d * SPRAY[k][0], sy2 = wy + SPRAY[k][1];
+    rect(sx2, sy2, k < 4 ? 2 : 1, k < 4 ? 2 : 1,
+         k < 4 ? to565(0xF2FFFF) : to565(0xBFE3F4));
+  }
+  /* and the water it is breaking on at the foot */
+  disc(wx + d * 6, wy - 1, 3, to565(0xE8FAFF));
 }
 
 static void draw_weather(void) {
@@ -1757,16 +1825,48 @@ static void draw_weather(void) {
   if (storm.live) {
     int sx = (int)(storm.x - cam);
     int sy = (int)ground_y(storm.x);
+    int top = sy - 30;
     int k;
-    for (k = 0; k < 34; k++) {
-      float a = (float)k * 0.55f + storm.life * 6.0f;
-      int r = 4 + (k / 5) * 2;
-      px(sx + (int)(cosf(a) * (float)r), sy - 4 - k,
-         k < 12 ? to565(0xBFE9FF) : to565(0x7FD8FF));
-      if ((k & 1) == 0)
-        px(sx + (int)(cosf(a + 3.14159f) * (float)r), sy - 4 - k, to565(0x4FA8C8));
+    if (sx > -26 && sx < W + 26) {
+      /* The column owns exactly the seventeen pixels either side of storm.x
+       * that she is hurt in, and it is solid from the road to higher than she
+       * stands, so the picture and the blow are the same object. Rain drags
+       * round it; a cloud sits over it, wider than the column, and the road
+       * it is tearing at shows at the foot. */
+      rect(sx - 18, top - 1, 37, 32, to565(0x0C3450));
+      /* The water in the column turns: two bands wind up it, opening out as
+       * they rise. Every row is filled to the full width first, so the column
+       * is one solid piece of weather and not a stack of dashes. */
+      for (k = 0; k < 30; k++) {
+        int yy = sy - 1 - k;
+        int amp = 5 + (30 - k) / 2;
+        float a = (float)k * 0.30f + storm.life * 5.0f;
+        int o1 = (int)(sinf(a) * (float)amp);
+        int o2 = (int)(sinf(a + 2.4f) * (float)amp);
+        rect(sx - 17, yy, 35, 1, to565(0x1E5C86));
+        rect(sx + o1 - 7, yy, 9, 1, to565(0x4FA0C8));
+        rect(sx + o1 - 7, yy, 3, 1, to565(0x9FE0F0));
+        rect(sx + o2 - 2, yy, 6, 1, to565(0x2C7CA8));
+      }
+      /* the road it is tearing at, and grit coming up off it */
+      rect(sx - 14, sy - 3, 29, 3, to565(0x9FC0CC));
+      for (k = 0; k < 8; k++) {
+        int gx = sx - 17 + k * 5, gy = sy - 4 - ((k * k) % 9);
+        px(gx, gy, to565(0xC8E8F0));
+        if (k & 1) px(gx + 1, gy + 1, to565(0x58A8C8));
+      }
+      /* the cloud it hangs from: three puffs, wider than the column, so the
+       * column cannot be mistaken for the whole of the thing */
+      disc(sx - 13, top - 1, 11, to565(0x0C3450));
+      disc(sx, top - 3, 13, to565(0x0C3450));
+      disc(sx + 13, top - 1, 11, to565(0x0C3450));
+      disc(sx - 13, top - 2, 9, to565(0x6FB4D0));
+      disc(sx, top - 4, 11, to565(0x6FB4D0));
+      disc(sx + 13, top - 2, 9, to565(0x6FB4D0));
+      disc(sx - 15, top - 6, 5, to565(0x8FCCE4));
+      disc(sx + 15, top - 5, 4, to565(0x8FCCE4));
+      disc(sx - 2, top - 7, 6, to565(0xCFEFFF));
     }
-    disc(sx, sy - 4, 7, to565(0x9FE0F0));
   }
 }
 
