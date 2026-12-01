@@ -5602,58 +5602,212 @@ export class Game {
     // the great waves, rolling along the glade floor
     for (const wave of c.waves) {
       const wx = wave.x - this.cam.x;
-      if (wx < -140 || wx > W + 140) continue;
+      if (wx < -170 || wx > W + 170) continue;
       const gy = groundAt(L, clamp(wave.x, 0, L.width - 1));
       const fade = clamp(1 - wave.t / 6, 0, 1);
+      const dir = wave.dir || 1;
+      const at = (c2) => wx + dir * c2;
+      // A long swell climbing from behind, then a short steep face. The water
+      // stops where the face has run out, so the air the lip below hangs over
+      // stays open: that gap is what reads as water instead of as a hill.
+      const waveH = (c2) => (c2 <= 8 ? 44 - (8 - c2) * 0.9 : 44 - ((c2 - 8) * (c2 - 8)) / 9);
       g.save();
       g.globalAlpha = fade;
-      const dir = wave.dir || 1;
-      g.fillStyle = 'rgba(52,140,180,0.5)';
+
       g.beginPath();
-      g.moveTo(wx - dir * 46, gy + 2);
-      g.quadraticCurveTo(wx - dir * 20, gy - 46, wx + dir * 10, gy - 30);
-      g.quadraticCurveTo(wx + dir * 18, gy - 18, wx + dir * 16, gy + 2);
+      g.moveTo(at(-58), gy + 4);
+      for (let cc = -58; cc <= 30; cc += 2) g.lineTo(at(cc), gy - Math.max(0, waveH(cc)));
+      g.lineTo(at(30), gy + 4);
       g.closePath();
+      const water = g.createLinearGradient(0, gy - 44, 0, gy);
+      water.addColorStop(0, '#54aad0');
+      water.addColorStop(0.55, '#2f8cbc');
+      water.addColorStop(1, '#1b5479');
+      g.fillStyle = water;
       g.fill();
-      g.fillStyle = 'rgba(150,232,255,0.55)';
-      g.beginPath();
-      g.moveTo(wx - dir * 30, gy);
-      g.quadraticCurveTo(wx - dir * 12, gy - 32, wx + dir * 8, gy - 24);
-      g.quadraticCurveTo(wx + dir * 10, gy - 8, wx + dir * 10, gy);
-      g.closePath();
-      g.fill();
+      g.lineJoin = 'round';
+      g.lineCap = 'round';
+      g.lineWidth = 2;
+      g.strokeStyle = '#0c3450';
+      g.stroke();
+
+      // bands running with the swell inside the water, so the blue mass is
+      // moving water and not a filled triangle
+      g.save();
+      g.clip();
       g.globalCompositeOperation = 'lighter';
-      g.fillStyle = 'rgba(240,255,255,0.8)';
-      for (let i = 0; i < 9; i++) {
-        const a = (i / 9) * Math.PI;
-        g.fillRect(
-          Math.round(wx - dir * 26 + Math.cos(a) * 30),
-          Math.round(gy - 18 - Math.sin(a) * 26),
-          2, 2,
-        );
+      g.lineWidth = 3;
+      for (let k = 0; k < 3; k++) {
+        g.beginPath();
+        let started = false;
+        for (let cc = -50 + k * 5; cc <= 22; cc += 3) {
+          const hh = Math.max(0, waveH(cc));
+          if (hh < 5) continue;
+          const yy = Math.min(gy - 2, gy - hh + 8 + k * 10);
+          if (!started) { g.moveTo(at(cc), yy); started = true; } else g.lineTo(at(cc), yy);
+        }
+        g.strokeStyle = k === 1 ? 'rgba(150,225,245,0.45)' : 'rgba(110,195,225,0.32)';
+        g.stroke();
       }
+      g.restore();
+
+      // foam on the peak itself
+      g.beginPath();
+      for (let cc = -10; cc <= 15; cc += 1) {
+        const yy = gy - Math.max(0, waveH(cc));
+        if (cc === -10) g.moveTo(at(cc), yy); else g.lineTo(at(cc), yy);
+      }
+      g.lineWidth = 5;
+      g.strokeStyle = '#f2ffff';
+      g.stroke();
+
+      // the lip, thrown forward off the peak and hooking out over open air:
+      // outlined, because a bare white edge would read as a scratch
+      const lipX = (k) => at(6 + k);
+      const lipY = (k) => gy - 46 + (k * k) / 63;
+      g.beginPath();
+      for (let k = -6; k <= 34; k += 1) {
+        if (k === -6) g.moveTo(lipX(k), lipY(k)); else g.lineTo(lipX(k), lipY(k));
+      }
+      g.lineWidth = 10;
+      g.strokeStyle = '#0c3450';
+      g.stroke();
+      g.lineWidth = 6;
+      g.strokeStyle = '#f2ffff';
+      g.stroke();
+      g.beginPath();
+      for (let k = -5; k <= 33; k += 1) {
+        const x2 = lipX(k);
+        const y2 = lipY(k) + 3;
+        if (k === -5) g.moveTo(x2, y2); else g.lineTo(x2, y2);
+      }
+      g.lineWidth = 2;
+      g.strokeStyle = '#bfe3f4';
+      g.stroke();
+
+      // water falling off the underside in curtains, which ties the lip to the
+      // face below without closing the gap
+      for (const k of [12, 22, 30]) {
+        const lx = lipX(k);
+        const ly = lipY(k);
+        for (let j = 0; j < 14; j++) {
+          g.globalAlpha = fade * (1 - j / 14);
+          g.fillStyle = j % 2 ? '#dff4ff' : '#9fd4e8';
+          g.fillRect(Math.round(lx + Math.sin(j * 0.8 + k) * 2), Math.round(ly + 5 + j * 2.4), 2, 2);
+        }
+      }
+      g.globalAlpha = fade;
+
+      // foam torn off the lip and thrown on ahead of it
+      for (const [px2, py2, sz] of [[18, -30, 3], [26, -25, 3], [35, -18, 2], [22, -38, 2], [41, -28, 2],
+        [13, -21, 2], [31, -41, 2], [39, -44, 2], [47, -31, 2]]) {
+        g.fillStyle = sz > 2 ? 'rgba(242,255,255,0.9)' : 'rgba(191,227,244,0.85)';
+        g.fillRect(Math.round(at(px2)), Math.round(gy + py2), sz, sz);
+      }
+
+      // and the water it is breaking on at the foot
+      g.fillStyle = 'rgba(232,250,255,0.95)';
+      g.beginPath();
+      g.ellipse(at(8), gy - 2, 12, 6, 0, 0, TAU);
+      g.fill();
       g.restore();
     }
 
     // the sea tornadoes, spinning where he left them
     for (const storm of c.storms) {
       const sx = storm.x - this.cam.x;
-      if (sx < -90 || sx > W + 90) continue;
+      if (sx < -120 || sx > W + 120) continue;
       const gy = groundAt(L, clamp(storm.x, 0, L.width - 1));
       const fade = clamp(1 - Math.max(0, storm.t - storm.dur + 0.8) / 0.8, 0, 1);
+      const top = gy - 106;
+      const half = 26; // exactly the width she is caught in
       g.save();
       g.globalAlpha = fade;
-      g.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 16; i++) {
-        const k = i / 16;
-        const y = gy - k * 78;
-        const r = 4 + Math.sin(k * Math.PI) * 16;
-        const a = this.time * 7 + i * 0.9;
-        g.fillStyle = i % 3 ? 'rgba(150,225,255,0.45)' : 'rgba(240,255,255,0.7)';
-        g.fillRect(Math.round(sx + Math.cos(a) * r), Math.round(y), 2, 2);
-        g.fillRect(Math.round(sx - Math.cos(a) * r * 0.8), Math.round(y + 2), 1, 1);
+
+      // The column is solid from the road to above her head and no wider than
+      // the blow, so the picture and the danger are the same object.
+      g.beginPath();
+      g.moveTo(sx - half - 3, gy + 3);
+      g.quadraticCurveTo(sx - half + 2, gy - 38, sx - half + 6, top);
+      g.lineTo(sx + half - 6, top);
+      g.quadraticCurveTo(sx + half - 2, gy - 38, sx + half + 3, gy + 3);
+      g.closePath();
+      const column = g.createLinearGradient(sx - half, 0, sx + half, 0);
+      column.addColorStop(0, '#123d59');
+      column.addColorStop(0.3, '#2f8cbc');
+      column.addColorStop(0.62, '#1e5c86');
+      column.addColorStop(1, '#0d3450');
+      g.fillStyle = column;
+      g.fill();
+      g.lineWidth = 2;
+      g.strokeStyle = '#0c3450';
+      g.stroke();
+
+      // the water in the column turns: two bands winding up it, opening out
+      // as they rise
+      g.save();
+      g.clip();
+      for (let bandI = 0; bandI < 2; bandI++) {
+        g.beginPath();
+        for (let i = 0; i <= 34; i++) {
+          const k = i / 34;
+          const yy = gy - k * 108;
+          const amp = 4 + k * 12;
+          const ang = k * 7.5 + this.time * 6 + bandI * 2.3;
+          const x2 = sx + Math.sin(ang) * amp + (bandI ? 6 : -5);
+          if (i === 0) g.moveTo(x2, yy); else g.lineTo(x2, yy);
+        }
+        g.lineCap = 'round';
+        g.strokeStyle = bandI ? 'rgba(159,224,240,0.9)' : 'rgba(79,160,200,0.95)';
+        g.lineWidth = bandI ? 4 : 8;
+        g.stroke();
       }
-      glow(g, sx, gy - 40, 26, '#9fe8ff', 0.25);
+      g.restore();
+
+      // the road it is tearing at, and grit coming up off it
+      g.fillStyle = 'rgba(159,192,204,0.9)';
+      g.beginPath();
+      g.ellipse(sx, gy - 1, half + 7, 5, 0, 0, TAU);
+      g.fill();
+      for (let i = 0; i < 9; i++) {
+        const gx = sx - half + i * (half * 2) / 8;
+        const gy2 = gy - 6 - ((i * i) % 14);
+        g.fillStyle = i % 2 ? '#58a8c8' : '#c8e8f0';
+        g.fillRect(Math.round(gx), Math.round(gy2), 2, 2);
+      }
+
+      // the cloud it hangs from, wider than the column, so the column cannot
+      // be mistaken for the whole of the thing
+      const puffs = [[-19, 3, 14], [0, -2, 17], [19, 3, 14]];
+      g.fillStyle = '#0c3450';
+      for (const [dx2, dy2, r] of puffs) {
+        g.beginPath();
+        g.arc(sx + dx2, top + dy2, r + 2, 0, TAU);
+        g.fill();
+      }
+      const cloud = g.createLinearGradient(0, top - 22, 0, top + 16);
+      cloud.addColorStop(0, '#cfefff');
+      cloud.addColorStop(0.55, '#8fcce4');
+      cloud.addColorStop(1, '#5fa8c8');
+      g.fillStyle = cloud;
+      for (const [dx2, dy2, r] of puffs) {
+        g.beginPath();
+        g.arc(sx + dx2, top + dy2, r, 0, TAU);
+        g.fill();
+      }
+
+      // rain dragged round it
+      g.strokeStyle = 'rgba(159,232,255,0.35)';
+      g.lineWidth = 1;
+      for (let i = 0; i < 7; i++) {
+        const a = this.time * 3.4 + i * 0.9;
+        const rx = sx + Math.cos(a) * (half + 14 + (i % 3) * 7);
+        const ry = gy - 8 - (i * 13) % 70;
+        g.beginPath();
+        g.moveTo(rx, ry);
+        g.lineTo(rx - 5, ry - 13);
+        g.stroke();
+      }
       g.restore();
     }
 
