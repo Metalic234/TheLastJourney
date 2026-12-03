@@ -43,16 +43,18 @@ going after them, and all of it is in this executable.
                      stands on the road with a coral crown and calls
                      the weather: THE GREAT WAVE, a wall of water that
                      runs the glade low — one jump clears the crest;
-                     THE TORNADO, a spinning column that takes the road
-                     where she stands and holds it for five and a half
-                     seconds, taking a blow every half second she stays
-                     inside, which no jump answers and one step out
-                     does; and THE RAIN OF FISHES, ten fish falling
-                     across the glade for 7 each. He gathers for under
-                     a second and casts again sooner than either keeper
-                     before him, so his weathers overlap — every attack
-                     still has its answer, and no wave arrives without
-                     its warning.
+                     THE TORNADO, a spinning column that walks after
+                     her for five and a half seconds and takes a blow
+                     every seven tenths of a second it has her, which
+                     no jump answers and one step out does; and THE
+                     RAIN OF FISHES, ten fish falling across the glade
+                     for 7 each. He gathers for a second and casts
+                     every two and a half seconds or so — the slowest
+                     of the three — but what he leaves behind stands:
+                     the tornado for its five and a half seconds, the
+                     wave running on past him, so his weathers still
+                     overlap, every attack still has its answer, and
+                     no wave arrives without its warning.
                      (THE TIDE THAT NEVER FORGIVES)
 
 - THE TIDE IS PAINTED, NOT BLOCKED IN. The wave and the tornado used to

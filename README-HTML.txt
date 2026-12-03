@@ -1,0 +1,129 @@
+THE LAST JOURNEY — Browser Edition
+==================================
+
+The full game, in a canvas. index.html, styles.css and the ES modules in
+src/ are the whole thing: no build step, no dependencies, no network, no
+install. The same source is bundled into the Android and Windows builds, so
+this folder is the version every other one is cut from.
+
+RUN IT
+------
+Browsers refuse to load ES modules from a bare file:// page, so serve the
+folder and open it over http:
+
+  python3 -m http.server 8000
+  # then open http://localhost:8000/
+
+Any static server will do (npx serve, php -S, a web server on a real host).
+The page is index.html at the root. The canvas is 480x270 and is scaled to
+the window in whole steps, so it stays sharp; resizing keeps the pixel grid
+square.
+
+If the keyboard seems dead, click the page once: the game focuses the
+window on click, and audio may only start after an interaction.
+
+CONTROLS
+--------
+  Left/Right or A/D     walk
+  Up / W / Space        jump (hold in mid-air to glide once learned)
+  Down / S              duck
+  E or Enter            interact / talk / collect / continue
+  Shift or J            hold to run (from the first step); tap to dash
+                        once Blue and Brown have awakened it
+  X                     white shards (once unlocked)
+  C                     light beam (hold; once unlocked)
+  P or Escape           pause
+  M                     mute / unmute
+  R                     restart (while paused)
+
+The pause screen is a menu: RESUME, RESTART THIS ROAD, SOUND, QUIT TO THE
+TITLE. W/S or the arrows choose, E takes a row, ESC steps back out.
+
+THE ROADS
+---------
+Nine of them, in order:
+
+  THE ENCHANTED FOREST      spiders, and the first of the powers
+  THE FORGOTTEN DESERT      black dogs
+  THE FROZEN MOUNTAIN       THE SNOW GIANT, and the glide
+  THE LOST CIVILIZATION     THE TIGER OF THE RUINS
+  THE LAST CITY             the street where Blue and Brown wait
+  THE LAST PORT             the harbour where the voyage begins
+  THE MAINLAND DESERT       dogs and crabs
+  THE GREEN CLIFFS          THE WATER DRAGON on its plank bridge
+  THE VERDANT WILDS         THE FOREST FAIRY, THE LOVE GODDESS and
+                            THE OCEAN RAGE GOD, one after another
+
+Every road pays 35 to 80 souls, split across the memories and bots standing
+on it; one pickup in two hundred is a lone hundred instead. Souls never
+vanish between roads.
+
+THE PEDDLER
+-----------
+A stall stands at the start of every road. A/D or the arrows choose, E buys,
+Esc leaves.
+
+  A WARD OF HER OWN     50 souls  a shield bar that takes the first blow;
+                                  it is spent, not mended, and only the
+                                  stall fills it again
+  FIRE IN HER X         50 souls  +15 percent, and the foe burns
+  ICE IN HER X          50 souls  +14 percent, and the cold slows it
+  ELECTRIC IN HER X     50 souls  +18 percent, and the charge jumps
+  AUTOMATIC GUARDIAN   150 souls  two shadows kill nearby bots by themselves
+  REFILL HER HEALTH     10 souls  fills her hearts again
+
+Any two elements mix (hot mist, plasma, storm); all three vaporize. Her
+hearts run purple at full, then blue, green, yellow, orange, red, and black
+when there is nothing left. Wounds carry from road to road; a retry after
+death starts that road with a whole bar.
+
+THE WILDS' THREE KEEPERS
+------------------------
+One glade, three fights. Killing one does not open the road: the next steps
+out of the green as the one before it falls, and the weather the fallen one
+left behind goes with it.
+
+  THE FOREST FAIRY (170)   poisoned arrows out of the canopy over wherever
+                           she stands; a house-sized fireball rolled along
+                           the ground; two shadow copies that each loose an
+                           arrow. Only the bright one takes a shard.
+  THE LOVE GODDESS (190)   three hearts in a fan aimed at her chest, and a
+                           poisoned kiss lobbed over it. Jump the fan, step
+                           aside from the kiss.
+  THE OCEAN RAGE GOD (230) the great wave; the tornado; the rain of fishes.
+
+What the tide actually does, as src/game.js has it:
+
+  THE GREAT WAVE    a wall of water that runs the glade low for 14. One
+                    jump clears the crest.
+  THE TORNADO       a column cast fifty pixels in front of him that walks
+                    after her at thirty-two pixels a second for five and a
+                    half seconds, taking 5 every seven tenths of a second
+                    it is within twenty-six pixels of her. No jump answers
+                    it; walking out of it does.
+  THE RAIN OF FISH  ten fish scattered across the glade, 7 each, falling
+                    with a little drift.
+
+He gathers for a second and casts roughly every two and a half seconds —
+the slowest of the three — but the tornado stands for five and a half
+seconds and the wave runs on, so his weathers overlap. Every attack still
+has its answer.
+
+FILES
+-----
+  index.html            the page: one canvas, 480x270
+  styles.css            page and canvas sizing
+  src/main.js           boots the game and scales the canvas to the window
+  src/game.js           the engine: physics, combat, bosses, drawing
+  src/levels.js         the nine roads, their bot layouts and their keepers
+  src/sprites.js        every sprite, drawn in code
+  src/audio.js          the score and the sound effects (Web Audio)
+  src/font.js           the bitmap font
+  src/input.js          keyboard mapping, and the bridge for touch buttons
+  src/shop.js           the peddler's window
+  src/util.js           small maths helpers
+
+The Android and Windows builds bundle this same src/ with esbuild; they add
+only their own shell (touch buttons on Android, a Neutralino window on
+Windows). See ../AndroidVersion/README-Android.txt,
+../WindowsVersion/README-Windows.txt and ../ESP32Version/README-ESP32.txt.
