@@ -116,17 +116,17 @@ and cannot be walked past.
                                                apart that one jump is never
                                                asked to take both.
                              THE TORNADO       a spinning column takes the
-                                               road twenty-two pixels off her
-                                               feet, on the side away from
-                                               him, and holds it for five
-                                               seconds. It never opens on top
-                                               of her, so standing still is
-                                               clear; drifting or walking into
+                                               road she is standing on, ten
+                                               pixels off her feet on the side
+                                               away from him, and holds it for
+                                               five seconds. Standing still in
                                                it costs a heart at the half
                                                second, then one every four
-                                               fifths of a second. The whole
-                                               answer is a step clear of the
-                                               column.
+                                               fifths of a second; one step
+                                               clear of the column is the whole
+                                               answer, and the half second is
+                                               always long enough for that
+                                               step.
                              THE RAIN OF FISHES seven fish fall in seven
                                                columns with a gap between
                                                each, and the same seven fall
@@ -183,9 +183,9 @@ and go black when there is nothing left.
 Souls come off the spiders she puts down (the guardian's kills pay too) and
 they never vanish between roads. Each road pays 35 to 80 souls in all, split
 across the spiders standing on it, so no road is a jackpot. One kill in two
-hundred is a lone hundred instead, and spends that road's purse at once. Her hearts do NOT refill at the start of
-a new road — only the stall mends her. A retry after a fall starts that road
-with a whole heart bar.
+hundred is a lone hundred instead, and spends that road's purse at once.
+Her hearts do NOT refill at the start of a new road — only the stall mends
+her. A retry after a fall starts that road with a whole heart bar.
 
 HARDWARE
 --------
@@ -258,8 +258,9 @@ spiders, the memories, the burning city, the wilds and THE END).
 Each keeper was also watched on its own in the glade, with no shards
 thrown: the hearts fan, the arcing kiss, the rolling wave, the tornado and
 the rain of fishes all appeared on the board, and everything that reached
-her took a heart. The column is the one that does not reach a player who
-stands still, because it opens twenty-two pixels off her feet.
+her took a heart — the column too, since it opens on the road she stands
+on: left standing in the glade, she loses a heart to it at the half second
+after it opens.
 
 Watching is not playing, though, and a target that never moves makes every
 keeper look safe. A second harness fights them for real:
@@ -304,9 +305,9 @@ The numbers it reports are the ones the tuning was set from:
 
   clean hands   fairy     199 frames  6.6 s
                 goddess   236 frames  7.9 s
-                ocean     315 frames 10.5 s
-                the three: 703 frames, 23.4 s, out on 2 of 3 hearts
-                           (one kiss)
+                ocean     281 frames  9.4 s
+                the three: 712 frames, 23.7 s, all 3 hearts whole
+                           (every attack answered)
 
   slower hands  fairy     280 frames  9.3 s
                 goddess   296 frames  9.9 s   (one kiss)
@@ -314,9 +315,9 @@ The numbers it reports are the ones the tuning was set from:
                 the three: 950 frames, 31.7 s, out at the tide
 
 The clean run is never touched by the tide: played properly the last keeper
-is dodgeable end to end, and it still takes the longest of the three — half
-again the fairy's fight. The slower run dies there, which is the point of
-putting him last.
+is dodgeable end to end, a whole bar walked out, and he still takes the
+longest of the three — a third again the fairy's fight. The slower run dies
+there, which is the point of putting him last.
 
 Every attack has a written answer that works, the answers are different for
 each of them (a jump for each crest, a step out of the tornado's column, a
@@ -338,7 +339,9 @@ of her every time. The tide's crests are set 236 pixels apart (a jump takes
 one, lands, and the backwash still gives half a second), no crest is born
 closer than 150 pixels to her, and the fish columns are 28 pixels apart so
 the gap between them is 14 clear pixels, wide enough to stand in and wide
-enough to see.
+enough to see. The tornado opens ten pixels off her feet, close enough that
+a player who stands still is inside it, while the first blow waits the half
+second it takes a walk to leave the seventeen pixels the column reaches.
 
 FILES
 -----

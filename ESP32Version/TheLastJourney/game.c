@@ -787,10 +787,14 @@ static void ocean_cast(void) {
     wave2.hit = 0;
     wave2.live = 1;
   } else if (boss.spell == 1) {
-    /* It takes the road where she stands and keeps it for five seconds: one
-     * step out of the column is the whole answer, and staying in it is paid
-     * for at almost two hits a second. */
-    storm.x = clampf(p.x + (p.x > boss.x ? 22.0f : -22.0f), 20.0f, stage_len - 20.0f);
+    /* It takes the road where she stands and keeps it for five seconds: the
+     * column opens ten pixels off her feet, on the side away from him, so
+     * the seventeen it reaches either side still cover her and standing
+     * still is what gets a heart taken. One step is the whole answer — the
+     * first blow is held to the half second, and a walk covers forty pixels
+     * in that time — so the step is always there to be taken. Staying in it
+     * is paid for at almost two hits a second. */
+    storm.x = clampf(p.x + (p.x > boss.x ? 10.0f : -10.0f), 20.0f, stage_len - 20.0f);
     storm.life = 5.0f;
     storm.tick = 0.55f;
     storm.live = 1;
