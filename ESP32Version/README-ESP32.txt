@@ -109,19 +109,24 @@ and cannot be walked past.
                            weather at once:
                              THE GREAT WAVE    two walls of water, the swell
                                                and then the sea throwing it
-                                               back a second and a half
+                                               back a second and three fifths
                                                later. Each runs the glade low
                                                and a jump clears one crest;
                                                the crests are set far enough
                                                apart that one jump is never
                                                asked to take both.
                              THE TORNADO       a spinning column takes the
-                                               road where she stood and holds
-                                               it for five seconds, taking a
-                                               heart every second she stays
-                                               inside. One step out of the
-                                               column is the whole answer; it
-                                               cannot be jumped.
+                                               road twenty-two pixels off her
+                                               feet, on the side away from
+                                               him, and holds it for five
+                                               seconds. It never opens on top
+                                               of her, so standing still is
+                                               clear; drifting or walking into
+                                               it costs a heart at the half
+                                               second, then one every four
+                                               fifths of a second. The whole
+                                               answer is a step clear of the
+                                               column.
                              THE RAIN OF FISHES seven fish fall in seven
                                                columns with a gap between
                                                each, and the same seven fall
@@ -130,7 +135,7 @@ and cannot be walked past.
                                                column, and stay there until
                                                both rains are down.
                            He gathers for four fifths of a second and casts
-                           every second and two thirds, faster than either
+                           every second and a half, faster than either
                            keeper before him, so his weathers overlap: a crest
                            can arrive while the sky is still open. Every
                            attack still has its one written answer, and no
@@ -252,8 +257,9 @@ spiders, the memories, the burning city, the wilds and THE END).
 
 Each keeper was also watched on its own in the glade, with no shards
 thrown: the hearts fan, the arcing kiss, the rolling wave, the tornado and
-the rain of fishes all appeared on the board, and each of them took a heart
-from her where it caught her.
+the rain of fishes all appeared on the board, and everything that reached
+her took a heart. The column is the one that does not reach a player who
+stands still, because it opens twenty-two pixels off her feet.
 
 Watching is not playing, though, and a target that never moves makes every
 keeper look safe. A second harness fights them for real:
@@ -323,7 +329,7 @@ of its attacks is impossible.
 The tuning that came out of it: the wilds' bars are twenty-two, twenty-four
 and twenty-eight hits; the fairy casts every two seconds; the goddess
 gathers for three quarters of a second and casts every two; the ocean god
-gathers for four fifths of a second and casts every second and two thirds.
+gathers for four fifths of a second and casts every second and a half.
 The fairy's arrow band was narrowed to 56 pixels and slowed to a full-second
 fall, because at its first width and speed a player caught in the middle
 could not walk out in time. The hearts' fan was tightened to a hand's width
