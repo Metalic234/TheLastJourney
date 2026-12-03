@@ -1,6 +1,70 @@
 THE LAST JOURNEY — Windows Edition (v2.2.8)
 ===========================================
 
+THE NEWEST ROAD — THE VERDANT WILDS
+-----------------------------------
+This build carries more than the v2.2.8 notes below it: the journey kept
+going after them, and all of it is in this executable.
+
+- A NINTH ROAD. Past the last bridge on the green cliffs the road runs on
+  into THE VERDANT WILDS: hot green jungle, enormous flowers, trees she
+  walks under, and giant carnivorous plants standing over the path with
+  their jaws open. Little elves keep to the shade between the flowers —
+  each one dressed and made differently from the last — and loose darts
+  at her; X and C cut them down like anything else on the road. One
+  memory lies out in the green: A PETAL.
+- ONE GLADE, THREE KEEPERS. The wilds end in a ring of moss and old
+  blossoms where three of them wait, one after another. Killing one does
+  not open the road: the next steps out of the green as the one before
+  it falls, and the weather the fallen one left behind goes with it.
+  Kill all three and the forest lets her walk out of it — that is the
+  end of the journey.
+
+  THE FOREST FAIRY   first of the three (a 170 bar). She hovers out of
+                     reach and lets the wood fight for her: nine
+                     poisoned arrows come down out of the canopy over
+                     wherever she stands, wide to either side, 6 each;
+                     a house-sized fireball is thrown at her for 18 of
+                     her life; and two shadow copies stand beside the
+                     real one for six and a half seconds, each loosing
+                     an arrow of its own for 5. The copies cannot be hurt
+                     — only she can.
+                     (MISTRESS OF THE GREEN)
+
+  THE LOVE GODDESS   second (190). She hovers just off the ground,
+                     crowned and pink, and throws: SHOOTING LOVE, three
+                     hearts in a fan aimed at her chest for 7 each, and
+                     a POISONED KISS lobbed underhand so it arcs over
+                     the fan and comes down on her mark for 9. A jump
+                     takes the fan; a step aside takes the kiss.
+                     (EVERY HEART SHE THROWS IS POISONED)
+
+  THE OCEAN RAGE GOD last (230), and the heaviest bar in the wilds. He
+                     stands on the road with a coral crown and calls
+                     the weather: THE GREAT WAVE, a wall of water that
+                     runs the glade low — one jump clears the crest;
+                     THE TORNADO, a spinning column that takes the road
+                     where she stands and holds it for five and a half
+                     seconds, taking a blow every half second she stays
+                     inside, which no jump answers and one step out
+                     does; and THE RAIN OF FISHES, ten fish falling
+                     across the glade for 7 each. He gathers for under
+                     a second and casts again sooner than either keeper
+                     before him, so his weathers overlap — every attack
+                     still has its answer, and no wave arrives without
+                     its warning.
+                     (THE TIDE THAT NEVER FORGIVES)
+
+- THE TIDE IS PAINTED, NOT BLOCKED IN. The wave and the tornado used to
+  be plain shapes. They are drawn the way the pocket edition draws them
+  now: the wave has a breaking crest, a graded body with lighter bands
+  inside it, a foam cap, a lit lip curling over, and curtains of water
+  falling off it; the tornado is a graded column with bands winding up
+  it, tearing its own grit out of the road, under a low three-puff cloud
+  with rain streaks. The web, Android and Windows builds all paint it
+  from the same source, and the hit windows are untouched: this is
+  looks only.
+
 WHAT'S NEW IN v2.2.8
 ---------------------
 - HER X REACHES THE FOUR OF THEM. On the last street the road behind her
@@ -217,10 +281,15 @@ CONTROLS
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.
 
-What's included: the same game as Android v2.0 — all levels and biomes,
-the powers, both boss battles, the voyage and the ending. The light beam
-ignites like a lightsaber, the shards ring like thrown shuriken, and the
-score turns to heavy metal once the two bosses are down.
+What's included: the same game as Android v2.2.11 — all nine roads and
+their biomes, from the enchanted forest and both deserts to the lost
+civilization, the last city, the port, the green cliffs and the Verdant
+Wilds; the powers, the peddler's shop, the ward and the three elements in
+her X; every keeper from the snow giant to the three waiting in the
+glade, and the four of them on the last street; the voyage and the
+ending. The light beam ignites like a lightsaber, the shards ring like
+thrown shuriken, and the score turns to heavy metal once the two bosses
+are down.
 
 BUILDING IT YOURSELF
 --------------------

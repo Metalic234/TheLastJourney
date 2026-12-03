@@ -1,6 +1,70 @@
 THE LAST JOURNEY — Android Edition (v2.2.11)
 =============================================
 
+THE NEWEST ROAD — THE VERDANT WILDS
+-----------------------------------
+This APK carries more than the v2.2.11 notes below it: the journey kept
+going after them, and all of it is in this build.
+
+- A NINTH ROAD. Past the last bridge on the green cliffs the road runs on
+  into THE VERDANT WILDS: hot green jungle, enormous flowers, trees she
+  walks under, and giant carnivorous plants standing over the path with
+  their jaws open. Little elves keep to the shade between the flowers —
+  each one dressed and made differently from the last — and loose darts
+  at her; SHARD and BEAM cut them down like anything else on the road.
+  One memory lies out in the green: A PETAL.
+- ONE GLADE, THREE KEEPERS. The wilds end in a ring of moss and old
+  blossoms where three of them wait, one after another. Killing one does
+  not open the road: the next steps out of the green as the one before
+  it falls, and the weather the fallen one left behind goes with it.
+  Kill all three and the forest lets her walk out of it — that is the
+  end of the journey.
+
+  THE FOREST FAIRY   first of the three (a 170 bar). She hovers out of
+                     reach and lets the wood fight for her: nine
+                     poisoned arrows come down out of the canopy over
+                     wherever she stands, wide to either side, 6 each;
+                     a house-sized fireball is thrown at her for 18 of
+                     her life; and two shadow copies stand beside the
+                     real one for six and a half seconds, each loosing
+                     an arrow of its own for 5. The copies cannot be hurt
+                     — only she can.
+                     (MISTRESS OF THE GREEN)
+
+  THE LOVE GODDESS   second (190). She hovers just off the ground,
+                     crowned and pink, and throws: SHOOTING LOVE, three
+                     hearts in a fan aimed at her chest for 7 each, and
+                     a POISONED KISS lobbed underhand so it arcs over
+                     the fan and comes down on her mark for 9. A jump
+                     takes the fan; a step aside takes the kiss.
+                     (EVERY HEART SHE THROWS IS POISONED)
+
+  THE OCEAN RAGE GOD last (230), and the heaviest bar in the wilds. He
+                     stands on the road with a coral crown and calls
+                     the weather: THE GREAT WAVE, a wall of water that
+                     runs the glade low — one jump clears the crest;
+                     THE TORNADO, a spinning column that takes the road
+                     where she stands and holds it for five and a half
+                     seconds, taking a blow every half second she stays
+                     inside, which no jump answers and one step out
+                     does; and THE RAIN OF FISHES, ten fish falling
+                     across the glade for 7 each. He gathers for under
+                     a second and casts again sooner than either keeper
+                     before him, so his weathers overlap — every attack
+                     still has its answer, and no wave arrives without
+                     its warning.
+                     (THE TIDE THAT NEVER FORGIVES)
+
+- THE TIDE IS PAINTED, NOT BLOCKED IN. The wave and the tornado used to
+  be plain shapes. They are drawn the way the pocket edition draws them
+  now: the wave has a breaking crest, a graded body with lighter bands
+  inside it, a foam cap, a lit lip curling over, and curtains of water
+  falling off it; the tornado is a graded column with bands winding up
+  it, tearing its own grit out of the road, under a low three-puff cloud
+  with rain streaks. The web, Android and Windows builds all paint it
+  from the same source, and the hit windows are untouched: this is
+  looks only.
+
 WHAT'S NEW IN v2.2.11
 ----------------------
 - THE LEFT HAND ONLY STEERS. Two round, domed arrow keys, LEFT and RIGHT,
@@ -358,7 +422,7 @@ REQUIREMENTS
 ------------
 - Android 5.0 (Lollipop) or newer (ARM & x86, phones and tablets).
 - Targets Android 17 (API 37), so it runs cleanly on current phones.
-- No internet permission, no ads, fully offline, ~95 KB.
+- No internet permission, no ads, fully offline, ~125 KB.
 - Android 17 ignores orientation locks on large screens, so on tablets
   and in desktop mode the window may be any shape; the game scales to fit.
 
@@ -393,7 +457,8 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 1.6, versionCode 7, package com.zai.lastjourney.
+This build: versionName 2.2.11, versionCode 28, package
+com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH
 --------------------
