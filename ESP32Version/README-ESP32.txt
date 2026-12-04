@@ -297,9 +297,14 @@ forward over open air with water falling off it, dark-outlined so it holds
 off the bright glade. The tornado is drawn solid across the seventeen pixels
 either side of its centre that she is actually hurt in, and its rain winds up
 the column in two bands under a cloud wider than the column itself, so the
-picture and the blow are the same size. Nothing about the timing, the two
-hundred and thirty-six pixels between the crests or the fourteen-pixel fish
-gaps moved: the duel's numbers are the same to the frame.
+picture and the blow are the same size. Her dress is the same pale cream as
+the brightest of those bands, and at six pixels wide she disappeared into it
+wherever the column crossed her, so while she is inside the seventeen pixels
+she now carries a one-pixel dark rim; it is drawn by the same window the
+blow uses, and the half second and the reach are untouched. Nothing about
+the timing, the two hundred and thirty-six pixels between the crests or the
+fourteen-pixel fish gaps moved: the duel's numbers are the same to the
+frame.
 
 The numbers it reports are the ones the tuning was set from:
 

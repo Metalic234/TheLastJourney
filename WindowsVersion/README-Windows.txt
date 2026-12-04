@@ -65,7 +65,10 @@ going after them, and all of it is in this executable.
   it, tearing its own grit out of the road, under a low three-puff cloud
   with rain streaks. The web, Android and Windows builds all paint it
   from the same source, and the hit windows are untouched: this is
-  looks only.
+  looks only. In the pocket edition, where she is six pixels wide and
+  wears a cream dress, a one-pixel dark rim holds her shape while the
+  column's brightest band crosses her; the dark dress drawn here never
+  needed it.
 
 WHAT'S NEW IN v2.2.8
 ---------------------

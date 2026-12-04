@@ -125,5 +125,8 @@ FILES
 
 The Android and Windows builds bundle this same src/ with esbuild; they add
 only their own shell (touch buttons on Android, a Neutralino window on
-Windows). See ../AndroidVersion/README-Android.txt,
-../WindowsVersion/README-Windows.txt and ../ESP32Version/README-ESP32.txt.
+Windows). The ESP32 pocket edition is a separate 320x180 C port: it draws
+her six pixels wide, so while the tornado's column covers her it rims her
+dark to keep her readable inside the bright water. See
+../AndroidVersion/README-Android.txt, ../WindowsVersion/README-Windows.txt
+and ../ESP32Version/README-ESP32.txt.

@@ -1548,6 +1548,18 @@ static void draw_world(void) {
     int px0 = (int)(p.x - cam);
     int py0 = (int)p.y;
     int step = (int)p.anim & 1;
+    /* Her dress is nearly the same pale cream as the brightest band winding
+     * up the tornado, so inside the seventeen pixels the wind reaches she
+     * gets a dark rim: the step out is the answer, and she has to be seen to
+     * take it. The rim is drawn only while the blow can land. */
+    if (storm.live && fabsf(p.x - storm.x) < 17.0f) {
+      uint16_t rim = to565(0x101C28);
+      rect(px0 - 4, py0 - 20, 9, 5, rim);   /* hair */
+      rect(px0 - 3, py0 - 19, 7, 7, rim);   /* head */
+      rect(px0 - 4, py0 - 14, 8, 9, rim);   /* dress */
+      rect(px0 - 3, py0 - 7, 3, 8, rim);    /* boots */
+      rect(px0 + 1, py0 - 7, 3, 8, rim);
+    }
     rect(px0 - 3, py0 - 13, 6, 7, to565(0xD8D2C4));
     rect(px0 - 2, py0 - 18, 5, 5, to565(0xE8C0A0));
     rect(px0 - 3, py0 - 19, 7, 3, to565(0x3A2A2A));
