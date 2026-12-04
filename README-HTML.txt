@@ -41,7 +41,7 @@ TITLE. W/S or the arrows choose, E takes a row, ESC steps back out.
 
 THE ROADS
 ---------
-Nine of them, in order:
+Nine roads and then the last stage, in order:
 
   THE ENCHANTED FOREST      spiders, and the first of the powers
   THE FORGOTTEN DESERT      black dogs
@@ -53,6 +53,8 @@ Nine of them, in order:
   THE GREEN CLIFFS          THE WATER DRAGON on its plank bridge
   THE VERDANT WILDS         THE FOREST FAIRY, THE LOVE GODDESS and
                             THE OCEAN RAGE GOD, one after another
+  THE STONE GARDEN          the last stage, seen from above: four-way
+                            walking, three keepers behind her, the gate
 
 Every road pays 35 to 80 souls, split across the memories and bots standing
 on it; one pickup in two hundred is a lone hundred instead. Souls never
@@ -108,6 +110,22 @@ He gathers for a second and casts roughly every two and a half seconds —
 the slowest of the three — but the tornado stands for five and a half
 seconds and the wave runs on, so his weathers overlap. Every attack still
 has its answer.
+
+THE STONE GARDEN
+----------------
+The journey does not end on the last road. Past the wilds' three keepers
+the screen turns to look down on a walled garden, and for the first time
+she can walk all four ways: the arrows (or WASD) move her up, down, left
+and right, and there is no jump to make.
+
+The ground is warm brown. A worn path winds from where she arrives to the
+gate in the far corner; green and red bushes stand across the earth and
+dark brown stones are scattered over it. The stones are solid, the bushes
+part for her. The three who followed her here walk behind her in a line —
+the two shadow knights and the brown one who held the last street, who is
+her third protector now.
+
+Walk into THE LAST GATE and the journey ends. There is nothing past it.
 
 FILES
 -----

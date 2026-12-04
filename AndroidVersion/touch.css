@@ -338,3 +338,30 @@
 .tj-title .tj-jump .tj-glyph { font-size: 17px; }
 .tj-title .tj-walk .tj-glyph { font-size: 19px; }
 .tj-title .tj-run .tj-glyph { font-size: 23px; }
+
+/* ------------------------------------------------------------- the garden */
+/* The last stage looks down on the world and is walked four ways, so the
+   left pad grows an UP and a DOWN key. They are not on any road: there UP is
+   a jump and DOWN does not exist. JUMP would only repeat UP in the garden,
+   so it steps aside while the garden is on screen. */
+.tj-up,
+.tj-down {
+  display: none;
+}
+
+.tj-topdown .tj-up,
+.tj-topdown .tj-down {
+  display: flex;
+}
+
+.tj-topdown .tj-up,
+.tj-topdown .tj-down,
+.tj-topdown .tj-left,
+.tj-topdown .tj-right {
+  width: calc(var(--tj-walk) * 0.84);
+  height: calc(var(--tj-walk) * 0.84);
+}
+
+.tj-topdown .tj-jump {
+  display: none;
+}

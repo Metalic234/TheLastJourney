@@ -96,6 +96,27 @@ int main(int argc, char **argv) {
     }
 
     in_shop = 0;
+
+    /* The garden is walked in four directions: the bot steers for the gate
+     * with the same two keys a person has there (JUMP up, X down). */
+    if (game_topdown()) {
+      static int td_seen = 0;
+      if (!td_seen) {
+        td_seen = 1;
+        printf("entered the garden at frame %d\n", f);
+        write_ppm(dir, 8888);
+      }
+      in.right = game_player_x() < 638.0f;
+      in.jump = game_test_player_y() > 106.0f;
+      game_update(dt, in);
+      if (game_finished()) {
+        printf("walked through the gate at frame %d (stage %d)\n", f, game_stage());
+        write_ppm(dir, f);
+        break;
+      }
+      continue;
+    }
+
     in.right = 1;
     /* jump when a pit is just ahead, otherwise hop now and then */
     if (game_ground_at(game_player_x() + 20.0f) > 300.0f && (f % 2) == 0) in.jump = 1;

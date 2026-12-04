@@ -27,6 +27,21 @@
 #define GND_STEP 2
 #define GND_MAX 1600
 
+/* ---- the stone garden: the last stage, seen from above ----------------- */
+/* A flat world larger than the screen, walked in four directions. It is not
+ * a side road: the screen has turned to look down on it, so up and down are
+ * hers to walk instead of only to jump. */
+#define TD_W 720.0f
+#define TD_H 460.0f
+#define TD_CELL 46
+
+static int td_on;
+static float td_gate_x, td_gate_y;
+static float td_camx, td_camy;
+static float td_kx[3], td_ky[3];
+static int td_kf[3];
+static float td_kanim[3];
+
 static uint16_t fb[W * H];
 
 /* ---- palette ----------------------------------------------------------- */
@@ -478,9 +493,154 @@ static void setup_boss(int kind) {
   boss.spell = 0;
 }
 
+/* One cell of the garden's scatter. A cell holds a green bush, a red bush, a
+ * dark stone or nothing at all; the hash makes every cell the same object on
+ * every frame and on every board, and lets collision and drawing agree. */
+static unsigned td_hash(int cx, int cy, int salt) {
+  unsigned h = (unsigned)cx * 374761393u + (unsigned)cy * 668265263u
+             + (unsigned)salt * 2246822519u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return h ^ (h >> 16);
+}
+
+/* How far a point is from the worn path, which runs from where she comes in
+ * to the foot of the gate. The path is one straight band at this size. */
+static float td_path_dist(float x, float y) {
+  float ax = 64.0f, ay = TD_H - 64.0f;
+  float vx = td_gate_x - ax, vy = (td_gate_y + 18.0f) - ay;
+  float wx = x - ax, wy = y - ay;
+  float t = (wx * vx + wy * vy) / (vx * vx + vy * vy);
+  if (t < 0.0f) t = 0.0f;
+  if (t > 1.0f) t = 1.0f;
+  wx = ax + vx * t - x;
+  wy = ay + vy * t - y;
+  return sqrtf(wx * wx + wy * wy);
+}
+
+/* 0 green bush, 1 red bush, 2 dark stone, -1 bare earth. */
+static int td_cell_at(int cx, int cy, float *ox, float *oy, float *r) {
+  unsigned h = td_hash(cx, cy, 7);
+  unsigned k = (h >> 16) % 10u;
+  float x = (float)(cx * TD_CELL) + 8.0f + (float)(h % 30u);
+  float y = (float)(cy * TD_CELL) + 8.0f + (float)((h >> 8) % 30u);
+  if (td_path_dist(x, y) < 27.0f) return -1;
+  if (x > td_gate_x - 52.0f && x < td_gate_x + 52.0f && y < td_gate_y + 66.0f) return -1;
+  if (hypotf(x - 64.0f, y - (TD_H - 64.0f)) < 52.0f) return -1;
+  if (k < 3u) {
+    *ox = x; *oy = y; *r = 6.0f + (float)(h % 5u);
+    return 0;
+  }
+  if (k < 5u) {
+    *ox = x; *oy = y; *r = 6.0f + (float)(h % 5u);
+    return 1;
+  }
+  if (k < 7u) {
+    *ox = x; *oy = y; *r = 4.0f + (float)(h % 4u);
+    return 2;
+  }
+  return -1;
+}
+
+/* The stones are solid; the bushes part for her boots. */
+static void td_collide(float *x, float *y) {
+  int cx = (int)(*x / TD_CELL), cy = (int)(*y / TD_CELL), i, j;
+  for (j = cy - 1; j <= cy + 1; j++) {
+    for (i = cx - 1; i <= cx + 1; i++) {
+      float ox = 0.0f, oy = 0.0f, r = 0.0f;
+      float dx, dy, d, rr;
+      if (td_cell_at(i, j, &ox, &oy, &r) != 2) continue;
+      dx = *x - ox;
+      dy = *y - oy;
+      d = sqrtf(dx * dx + dy * dy);
+      rr = r + 5.0f;
+      if (d < rr && d > 0.01f) {
+        *x = ox + dx / d * rr;
+        *y = oy + dy / d * rr;
+      }
+    }
+  }
+}
+
+static void td_enter(void) {
+  int i;
+  td_on = 1;
+  td_gate_x = TD_W - 76.0f;
+  td_gate_y = 58.0f;
+  p.x = 64.0f;
+  p.y = TD_H - 64.0f;
+  p.vx = 0.0f;
+  p.vy = 0.0f;
+  p.facing = 1;
+  p.anim = 0.0f;
+  p.invuln = 0.0f;
+  p.on_ground = 1;
+  td_camx = clampf(p.x - W * 0.5f, 0.0f, TD_W - W);
+  td_camy = clampf(p.y - H * 0.58f, 0.0f, TD_H - H);
+  td_kx[0] = p.x - 12.0f; td_ky[0] = p.y + 28.0f;
+  td_kx[1] = p.x - 26.0f; td_ky[1] = p.y + 50.0f;
+  td_kx[2] = p.x + 12.0f; td_ky[2] = p.y + 74.0f;
+  for (i = 0; i < 3; i++) { td_kf[i] = 1; td_kanim[i] = 0.0f; }
+  clear_weather();
+  state = 0;
+  state_t = 0;
+  banner = 2.8f;
+  keeper_t = 0.0f;
+}
+
+static void update_topdown(float dt, GameInput in) {
+  float dx = (in.right ? 1.0f : 0.0f) - (in.left ? 1.0f : 0.0f);
+  float dy = (in.action ? 1.0f : 0.0f) - (in.jump ? 1.0f : 0.0f);
+  float nx, ny, ddx, ddy, d, want, step;
+  int i;
+  if (dx != 0.0f && dy != 0.0f) { dx *= 0.70710678f; dy *= 0.70710678f; }
+  p.vx = dx * 70.0f;
+  p.vy = dy * 70.0f;
+  if (dx != 0.0f) p.facing = dx > 0.0f ? 1 : -1;
+  nx = p.x + p.vx * dt;
+  ny = p.y + p.vy * dt;
+  td_collide(&nx, &ny);
+  p.x = clampf(nx, 12.0f, TD_W - 12.0f);
+  p.y = clampf(ny, 26.0f, TD_H - 10.0f);
+  p.anim += (fabsf(p.vx) + fabsf(p.vy)) * dt * 0.25f;
+
+  /* the three walk behind her, each one behind the one before */
+  for (i = 0; i < 3; i++) {
+    float lx = i ? td_kx[i - 1] : p.x;
+    float ly = i ? td_ky[i - 1] : p.y;
+    ddx = lx - td_kx[i];
+    ddy = ly - td_ky[i];
+    d = sqrtf(ddx * ddx + ddy * ddy);
+    want = 20.0f + (float)i * 4.0f;
+    if (d > want) {
+      step = d - want;
+      if (step > 130.0f * dt) step = 130.0f * dt;
+      td_kx[i] += ddx / d * step;
+      td_ky[i] += ddy / d * step;
+      td_kanim[i] += dt * 5.0f;
+      if (fabsf(ddx) > 1.0f) td_kf[i] = ddx > 0.0f ? 1 : -1;
+    }
+    td_kx[i] = clampf(td_kx[i], 8.0f, TD_W - 8.0f);
+    td_ky[i] = clampf(td_ky[i], 12.0f, TD_H - 6.0f);
+  }
+
+  td_camx = clampf(td_camx + (p.x - W * 0.5f - td_camx) * clampf(dt * 4.0f, 0.0f, 1.0f),
+                   0.0f, TD_W - W);
+  td_camy = clampf(td_camy + (p.y - H * 0.58f - td_camy) * clampf(dt * 4.0f, 0.0f, 1.0f),
+                   0.0f, TD_H - H);
+
+  if (hypotf(p.x - td_gate_x, p.y - (td_gate_y + 44.0f)) < 20.0f) {
+    /* She walks into the gate, and the journey is over. The garden stays on
+     * the board behind the ending card. */
+    state = 3;
+    finished = 1;
+    state_t = 0.0f;
+  }
+}
+
 static void reset_stage(int idx) {
   const StageCfg *cfg;
   int i;
+  td_on = 0;
   stage_i = idx;
   cfg = &STAGES[idx];
   stage_len = cfg->length;
@@ -599,6 +759,7 @@ static void reset_stage(int idx) {
 
 void game_init(void) {
   finished = 0;
+  td_on = 0;
   souls = 0;
   max_hp = 3;
   auto_kill = 0;
@@ -1355,8 +1516,180 @@ static void draw_jungle_ground(void) {
   }
 }
 
+/* The three who walk behind her. The first two are the knights; the third is
+ * the brown one who held the last street, and follows her now. */
+static void td_draw_keeper(int i) {
+  int x = (int)(td_kx[i] - td_camx);
+  int y = (int)(td_ky[i] - td_camy);
+  int step;
+  if (x < -14 || x > W + 14 || y < -20 || y > H + 20) return;
+  disc(x, y + 1, 6, to565(0x2A1C10));
+  step = ((int)td_kanim[i]) & 1;
+  if (i == 2) {
+    /* the brown guardian: broad, horned, and hers now */
+    rect(x - 5, y - 13, 10, 11, to565(0xB07A4A));
+    rect(x - 4, y - 17, 8, 5, to565(0xC89058));
+    rect(x - 6, y - 18, 2, 3, to565(0x8A5A32));
+    rect(x + 4, y - 18, 2, 3, to565(0x8A5A32));
+    px(x - 2, y - 15, to565(0x1A0F08));
+    px(x + 2, y - 15, to565(0x1A0F08));
+    rect(x - 6, y - 8, 12, 3, to565(0x8A5A32));
+    rect(x - 3, y - 2 - step, 2, 4 + step, to565(0x3A2414));
+    rect(x + 1, y - 2 - (1 - step), 2, 4 + (1 - step), to565(0x3A2414));
+  } else if (i == 1) {
+    /* the lady of hearts */
+    disc(x, y - 13, 6, to565(0x7A1E4A));
+    disc(x, y - 12, 4, to565(0xE8C0A0));
+    disc(x - 5, y - 16, 2, to565(0xFFB0D8));
+    disc(x + 5, y - 16, 2, to565(0xFFB0D8));
+    rect(x - 4, y - 9, 8, 8, to565(0xFF7AB0));
+    rect(x - 5, y - 2, 10, 2, to565(0xFFB0D8));
+    px(x - 1, y - 13, to565(0x1A1020));
+    px(x + 2, y - 13, to565(0x1A1020));
+  } else {
+    /* the fairy of the green */
+    disc(x, y - 13, 6, to565(0x226B3A));
+    disc(x, y - 12, 4, to565(0xE8C0A0));
+    disc(x - 5, y - 16, 2, to565(0xBFF0C0));
+    disc(x + 5, y - 16, 2, to565(0xBFF0C0));
+    rect(x - 4, y - 9, 8, 8, to565(0x3FC24A));
+    rect(x - 5, y - 2, 10, 2, to565(0x7DE08A));
+    px(x - 1, y - 13, to565(0x1A2A12));
+    px(x + 2, y - 13, to565(0x1A2A12));
+  }
+}
+
+static void td_draw_girl(void) {
+  int x = (int)(p.x - td_camx);
+  int y = (int)(p.y - td_camy);
+  int step = (int)p.anim & 1;
+  disc(x, y + 1, 6, to565(0x2A1C10));
+  rect(x - 3, y - 13, 6, 7, to565(0xD8D2C4));
+  rect(x - 2, y - 18, 5, 5, to565(0xE8C0A0));
+  rect(x - 3, y - 19, 7, 3, to565(0x3A2A2A));
+  rect(x - 3 + p.facing, y - 13, 3, 2, to565(0xB03A3A));
+  rect(x - 2, y - 6 + step, 2, 6 - step, to565(0x2A2438));
+  rect(x + 1, y - 6 + (1 - step), 2, 6 - (1 - step), to565(0x2A2438));
+}
+
+/* The garden from above: brown earth, a worn path, green and red bushes, dark
+ * stones, and the last gate. Everything stands on the ground it covers and is
+ * given a shadow, which is all the false depth the frame needs. */
+static void draw_topdown(void) {
+  int x, y, i;
+  float gx = td_gate_x - td_camx;
+  float gy = td_gate_y + 52.0f - td_camy;
+
+  /* the earth, in bands of two browns so the ground has a grain */
+  for (y = 0; y < H; y++) {
+    int wy = (int)td_camy + y;
+    uint16_t c = ((wy / 24) & 1) ? to565(0x5C4229) : to565(0x553C25);
+    uint16_t *row = &fb[y * W];
+    for (x = 0; x < W; x++) row[x] = c;
+  }
+
+  /* the worn path: one band from where she came in to the gate's foot */
+  for (x = 0; x < W; x++) {
+    float wx = td_camx + (float)x;
+    float t = (wx - 64.0f) / (td_gate_x - 64.0f);
+    float py;
+    int sy;
+    if (t < 0.0f || t > 1.0f) continue;
+    py = (TD_H - 64.0f) + ((td_gate_y + 18.0f) - (TD_H - 64.0f)) * t;
+    sy = (int)(py - td_camy);
+    rect(x, sy - 16, 1, 33, to565(0x6D4C2C));
+    rect(x, sy - 10, 1, 21, to565(0x86633C));
+    rect(x, sy - 3, 1, 7, to565(0x9A7649));
+  }
+
+  /* specks of dust, fixed to the ground instead of the screen */
+  for (y = 0; y < H; y += 18) {
+    for (x = 0; x < W; x += 20) {
+      unsigned h = td_hash(((int)td_camx + x) / 20, ((int)td_camy + y) / 18, 99);
+      if ((h % 3u) == 0u)
+        px(x + (int)(h % 20u), y + (int)((h >> 5) % 18u), to565(0x49331F));
+    }
+  }
+
+  /* the scatter, cell by cell, far to near */
+  {
+    int cx0 = (int)(td_camx / TD_CELL) - 1;
+    int cy0 = (int)(td_camy / TD_CELL) - 1;
+    int cx1 = (int)((td_camx + W) / TD_CELL) + 1;
+    int cy1 = (int)((td_camy + H) / TD_CELL) + 1;
+    for (y = cy0; y <= cy1; y++) {
+      for (x = cx0; x <= cx1; x++) {
+        float ox = 0.0f, oy = 0.0f, r = 0.0f;
+        int kind = td_cell_at(x, y, &ox, &oy, &r);
+        int sx, sy, rr;
+        if (kind < 0) continue;
+        sx = (int)(ox - td_camx);
+        sy = (int)(oy - td_camy);
+        rr = (int)r;
+        if (sx < -14 || sx > W + 14 || sy < -20 || sy > H + 20) continue;
+        disc(sx, sy + 1, rr + 2, to565(0x3A2818));
+        if (kind == 2) {
+          disc(sx, sy - rr / 2, rr, to565(0x3A2A1B));
+          disc(sx - 1, sy - rr, rr * 3 / 4, to565(0x4A3524));
+          px(sx - 2, sy - rr - 1, to565(0x6A4D31));
+        } else {
+          uint16_t base = kind == 1 ? to565(0x8A2F2A) : to565(0x28592C);
+          uint16_t lit = kind == 1 ? to565(0xB5453A) : to565(0x3F8A3F);
+          disc(sx, sy - rr / 2, rr, base);
+          disc(sx - rr / 2, sy - rr, rr * 2 / 3, lit);
+          if (kind == 1) px(sx + 1, sy - rr, to565(0xE8C46A));
+          else px(sx - 2, sy - rr - 1, to565(0xA6E294));
+        }
+      }
+    }
+  }
+
+  /* the gate: two piers, a lintel, and a seam of light */
+  if (gx > -70.0f && gx < W + 70.0f) {
+    int igx = (int)gx, igy = (int)gy;
+    disc(igx - 28, igy + 2, 10, to565(0x3E2C1A));
+    disc(igx + 28, igy + 2, 10, to565(0x3E2C1A));
+    rect(igx - 34, igy - 48, 11, 49, to565(0x3A2A1B));
+    rect(igx - 32, igy - 48, 4, 49, to565(0x5F452D));
+    rect(igx + 23, igy - 48, 11, 49, to565(0x3A2A1B));
+    rect(igx + 25, igy - 48, 4, 49, to565(0x5F452D));
+    rect(igx - 40, igy - 60, 80, 13, to565(0x3A2A1B));
+    rect(igx - 38, igy - 58, 76, 5, to565(0x5F452D));
+    /* the doorway itself: a dark opening with a seam of warm light in it */
+    rect(igx - 22, igy - 46, 44, 46, to565(0x1E1409));
+    rect(igx - 18, igy - 44, 4, 43, to565(0x4A3018));
+    rect(igx + 14, igy - 44, 4, 43, to565(0x4A3018));
+    rect(igx - 3, igy - 44, 6, 43, to565(0xE8B860));
+    rect(igx - 1, igy - 44, 2, 43, to565(0xFFF0C0));
+    for (i = 0; i < 5; i++)
+      px(igx - 16 + i * 8, igy - 42 + (i & 1) * 4, to565(0xFFD9A0));
+    text_center("THE LAST GATE", igy - 72, 1, to565(0xF0DCB4));
+  }
+
+  /* the four of them, back to front */
+  {
+    int order[4] = { 0, 1, 2, 3 };
+    float yy[4];
+    int a, b;
+    yy[0] = td_ky[0]; yy[1] = td_ky[1]; yy[2] = td_ky[2]; yy[3] = p.y;
+    for (a = 0; a < 3; a++) {
+      for (b = a + 1; b < 4; b++) {
+        if (yy[order[b]] < yy[order[a]]) {
+          int tmp = order[a]; order[a] = order[b]; order[b] = tmp;
+        }
+      }
+    }
+    for (a = 0; a < 4; a++) {
+      if (order[a] == 3) td_draw_girl();
+      else td_draw_keeper(order[a]);
+    }
+  }
+}
+
 static void draw_world(void) {
   int x, i;
+
+  if (td_on) { draw_topdown(); return; }
 
   for (i = 0; i < H; i++) {
     uint16_t *row = &fb[i * W];
@@ -1978,8 +2311,8 @@ static void draw_hud(void) {
   }
 
   if (banner > 0.0f) {
-    text_center(STAGES[stage_i].name, 56, 1, to565(0xF0ECDC));
-    text_center("COLLECT THE MEMORIES", 66, 1, to565(0x9FB4C4));
+    text_center(td_on ? "THE STONE GARDEN" : STAGES[stage_i].name, 56, 1, to565(0xF0ECDC));
+    text_center(td_on ? "WALK INTO THE GATE" : "COLLECT THE MEMORIES", 66, 1, to565(0x9FB4C4));
     if (stage_i == 0 && banner > 1.2f) {
       text_center("LEFT RIGHT MOVE   X JUMP   C SHARD", H - 22, 1, to565(0xB8C4D0));
       text_center("HOLD C TO RUN - IT SPENDS HER BREATH", H - 12, 1, to565(0x8D869F));
@@ -1987,6 +2320,10 @@ static void draw_hud(void) {
     }
   }
   if (keeper_t > 0.0f) text_center("THE GLADE CHANGES HANDS", 84, 1, to565(0xFFD9A0));
+  if (td_on && state == 0) {
+    text_center("ALL FOUR WAYS ARE HERS - JUMP GOES UP, X GOES DOWN", H - 12, 1,
+                to565(0xFFE0A0));
+  }
 
   if (state == 1) {
     text_center("STAGE CLEAR", 78, 2, to565(0xFFF2C0));
@@ -1995,7 +2332,9 @@ static void draw_hud(void) {
     text_center("TRY AGAIN", 96, 1, to565(0xD0B0B0));
   } else if (state == 3) {
     text_center("THE END", 66, 3, to565(0xFFF0D8));
-    text_center("THE ROAD GOES ON", 92, 1, to565(0xC8C0B0));
+    text_center(td_on ? "THE GATE OPENED ON QUIET AIR" : "THE ROAD GOES ON", 92, 1,
+                to565(0xC8C0B0));
+    if (td_on) text_center("THREE KEEPERS WALK BEHIND HER", 106, 1, to565(0xE8C8A0));
     text_center("PRESS X TO WALK IT AGAIN", 112, 1, to565(0x8FA0B0));
   }
 }
@@ -2148,9 +2487,11 @@ static void update_pause(int left_pressed, int right_pressed, int jump_pressed, 
     state = 0;
   } else if (pause_sel == 1) {
     /* The road again from its first step, her breath whole, and everything
-     * she has bought still hers — the stall is waiting at the start of it. */
+     * she has bought still hers — the stall is waiting at the start of it.
+     * In the garden this is the garden again, not the road before it. */
     p.hp = max_hp;
-    reset_stage(stage_i);
+    if (td_on) td_enter();
+    else reset_stage(stage_i);
   } else {
     game_init();
   }
@@ -2175,9 +2516,10 @@ void game_update(float dt, GameInput in) {
   if (state == 1) {
     state_t -= dt;
     if (state_t <= 0) {
-      /* The next road begins at the peddler's stall. */
+      /* The next road begins at the peddler's stall. There is no fifth road:
+       * the last one opens onto the garden, seen from above. */
       if (stage_i < 3) reset_stage(stage_i + 1);
-      else { state = 3; finished = 1; }
+      else td_enter();
     }
   } else if (state == 4) {
     shop_t += dt;
@@ -2196,6 +2538,8 @@ void game_update(float dt, GameInput in) {
     if (menu_pressed) {
       state = 5;
       pause_sel = 0;
+    } else if (td_on) {
+      update_topdown(dt, in);
     } else {
       update_play(dt, in, jump_pressed, action_pressed);
     }
@@ -2213,6 +2557,7 @@ int game_hp(void) { return p.hp; }
 int game_memories(void) { return mem_taken; }
 int game_total_memories(void) { return mem_n; }
 int game_finished(void) { return finished; }
+int game_topdown(void) { return td_on; }
 int game_state(void) { return state; }
 int game_purse(void) { return souls; }
 int game_souls(void) { return souls; }

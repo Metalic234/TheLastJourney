@@ -102,10 +102,19 @@
     pad.className = 'tj-pad';
     const left = mk('tj-walk tj-left', '&#9664;', 'LEFT');
     const right = mk('tj-walk tj-right', '&#9654;', 'RIGHT');
+    // The garden looks down and is walked all four ways, so the pad grows an
+    // UP and a DOWN key. They stay hidden on every road, where she can only
+    // walk left, right and up (in a jump).
+    const up = mk('tj-walk tj-up', '&#9650;', 'UP');
+    const down = mk('tj-walk tj-down', '&#9660;', 'DOWN');
     bindHold(left, 'left');
     bindHold(right, 'right');
+    bindHold(up, 'up');
+    bindHold(down, 'down');
+    pad.appendChild(up);
     pad.appendChild(left);
     pad.appendChild(right);
+    pad.appendChild(down);
 
     // RIGHT THUMB: everything else. JUMP sits over RUN against the edge of the
     // phone, the fight keys (C over X) sit inboard of them, and E takes the
@@ -182,6 +191,9 @@
       const showRestart = !!(g && !stopped && (g.paused || g.mode === 'ending'));
       restart.classList.toggle('tj-hidden', !showRestart);
       root.classList.toggle('tj-title', stopped);
+      // In the top-down garden the pad carries all four ways; JUMP would only
+      // duplicate UP, so it steps aside for the DOWN key.
+      root.classList.toggle('tj-topdown', !!(g && g.topdown));
     }
     setInterval(refresh, 120);
     refresh();

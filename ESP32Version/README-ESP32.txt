@@ -30,6 +30,12 @@ CONTROLS
   Collect all four memories on a road, then reach its end to continue.
   Falling into a gap costs the whole run of that road.
 
+  In THE STONE GARDEN, the last stage, the screen turns over and the
+  four buttons become four ways to walk: LEFT and RIGHT walk sideways,
+  JUMP walks up and SHARD walks down. There is no jump there. The line
+  under the picture says so, and walking into the last gate ends the
+  run.
+
   LEFT + RIGHT       open the menu. It holds RESUME, RESTART THIS ROAD and
                      BEGIN AGAIN, which is what a title screen would do:
                      a road restarts from its first step with her breath
@@ -347,6 +353,18 @@ the gap between them is 14 clear pixels, wide enough to stand in and wide
 enough to see. The tornado opens ten pixels off her feet, close enough that
 a player who stands still is inside it, while the first blow waits the half
 second it takes a walk to leave the seventeen pixels the column reaches.
+
+THE STONE GARDEN
+----------------
+Past the wilds' three keepers the last stage turns the screen over. It
+looks down on a walled garden: warm brown earth, a worn path, green and
+red bushes, dark brown stones, and THE LAST GATE in the far corner.
+
+She is walked all four ways here — LEFT/RIGHT sideways, JUMP up, SHARD
+down — and there is no jump. The stones are solid; the bushes part. The
+three keepers walk behind her in a line: the Forest Fairy, the Love
+Goddess and the brown one who held the last street, who is her third
+protector now. Walk into the gate and the run is over.
 
 FILES
 -----

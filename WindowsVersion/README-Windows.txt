@@ -1,6 +1,21 @@
 THE LAST JOURNEY — Windows Edition (v2.2.8)
 ===========================================
 
+THE LAST STAGE — THE STONE GARDEN
+---------------------------------
+- THE SCREEN TURNS OVER. Past the three keepers of the Verdant Wilds the
+  road opens onto a walled garden seen from above. It is still drawn in
+  two dimensions, but the camera looks down now: there is no jump, and
+  the four arrows (or WASD) walk her up, down, left and right.
+- BROWN EARTH, BUSHES AND STONES. The ground is warm brown, a worn path
+  winds to the far gate, and green and red bushes and dark brown stones
+  stand across it. The stones are solid; the bushes part for her.
+- ALL THREE WALK BEHIND HER. The two shadow knights are joined by the
+  brown one who held the last street — he is her third protector now.
+  All three trail behind her in a line, whichever way she turns.
+- THE LAST GATE. Walk into it and the journey ends. There is nothing
+  after it.
+
 THE NEWEST ROAD — THE VERDANT WILDS
 -----------------------------------
 This build carries more than the v2.2.8 notes below it: the journey kept
@@ -283,11 +298,16 @@ CONTROLS
   M                     mute / unmute
   R                     restart (while paused)
 
+In THE STONE GARDEN the screen looks down and the same arrows or WASD
+walk her up, down, left and right; there is no jump there, and walking
+into the gate ends the game.
+
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.
 
 What's included: the same game as Android v2.2.11 — all nine roads and
-their biomes, from the enchanted forest and both deserts to the lost
+the stone garden that ends them, and their biomes, from the enchanted
+forest and both deserts to the lost
 civilization, the last city, the port, the green cliffs and the Verdant
 Wilds; the powers, the peddler's shop, the ward and the three elements in
 her X; every keeper from the snow giant to the three waiting in the

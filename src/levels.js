@@ -409,6 +409,115 @@ const CONFIGS = [
   },
 ];
 
+// ---------- the last stage: a garden seen from above -----------------------
+
+// The journey ends in a walled garden viewed from overhead: brown earth, green
+// and red bushes, dark stones, and the final gate. It is still drawn in two
+// dimensions, but the screen has turned to look down on it, so she can walk
+// all four ways. The ground, the path and every stone and bush are painted
+// once into one world canvas; the game only scrolls it.
+export function buildTopdownScene() {
+  const w = 760;
+  const h = 520;
+  const spawn = { x: 74, y: h - 66 };
+  const gate = { x: w - 118, y: 58, w: 86, h: 66 };
+
+  // a worn path winds from where she comes in to the foot of the gate
+  const path = [];
+  const N = 10;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    path.push({
+      x: lerp(spawn.x, gate.x + gate.w * 0.5, t),
+      y: lerp(spawn.y, gate.y + gate.h + 18, t) + Math.sin(t * Math.PI * 2) * 26,
+    });
+  }
+
+  const rng = mulberry32(4242);
+  const canvas = makeCanvas(w, h);
+  const g = canvas.getContext('2d');
+  g.imageSmoothingEnabled = false;
+
+  // the earth: a warm brown, mottled with darker and lighter soil
+  g.fillStyle = '#5b4228';
+  g.fillRect(0, 0, w, h);
+  for (let i = 0; i < w * 0.9; i++) {
+    const x = rng() * w;
+    const y = rng() * h;
+    const c = rng();
+    g.fillStyle = c < 0.4 ? 'rgba(64,44,26,0.5)' : c < 0.75 ? 'rgba(105,78,46,0.35)' : 'rgba(46,32,18,0.4)';
+    g.fillRect(Math.round(x), Math.round(y), c < 0.7 ? 1 : 2, 1);
+  }
+
+  // the path itself, wide and pale, drawn with round joins
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  g.strokeStyle = '#6d4c2c';
+  g.lineWidth = 46;
+  g.beginPath();
+  g.moveTo(path[0].x, path[0].y);
+  for (let i = 1; i < path.length - 1; i++) {
+    const mx = (path[i].x + path[i + 1].x) * 0.5;
+    const my = (path[i].y + path[i + 1].y) * 0.5;
+    g.quadraticCurveTo(path[i].x, path[i].y, mx, my);
+  }
+  g.lineTo(path[path.length - 1].x, path[path.length - 1].y);
+  g.stroke();
+  g.strokeStyle = '#86633c';
+  g.lineWidth = 30;
+  g.stroke();
+  g.strokeStyle = '#9a7649';
+  g.lineWidth = 10;
+  g.stroke();
+
+  // a scatter of pebbles and dust along the path
+  for (let i = 0; i < 260; i++) {
+    const p = path[Math.floor(rng() * path.length)];
+    const a = rng() * Math.PI * 2;
+    const r = rng() * 22;
+    g.fillStyle = rng() < 0.5 ? 'rgba(120,92,56,0.5)' : 'rgba(72,50,28,0.45)';
+    g.fillRect(Math.round(p.x + Math.cos(a) * r), Math.round(p.y + Math.sin(a) * r), 1, 1);
+  }
+
+  // every planting keeps its distance from the path and the gate
+  const nearPath = (x, y, d) => {
+    for (const p of path) {
+      if (Math.hypot(p.x - x, p.y - y) < d) return true;
+    }
+    return false;
+  };
+  const nearGate = (x, y) =>
+    x > gate.x - 46 && x < gate.x + gate.w + 46 && y > gate.y - 42 && y < gate.y + gate.h + 54;
+
+  const bushes = [];
+  const stones = [];
+  for (let i = 0; i < 150; i++) {
+    const x = 26 + rng() * (w - 52);
+    const y = 26 + rng() * (h - 52);
+    if (nearPath(x, y, 40) || nearGate(x, y)) continue;
+    if (Math.hypot(x - spawn.x, y - spawn.y) < 46) continue;
+    if (rng() < 0.62) {
+      bushes.push({ x, y, r: 8 + rng() * 7, red: rng() < 0.36, tone: rng() });
+    } else {
+      stones.push({ x, y, r: 6 + rng() * 6, tone: rng() });
+    }
+  }
+
+  return {
+    id: 'garden',
+    numeral: 'X',
+    name: 'THE STONE GARDEN',
+    w,
+    h,
+    spawn,
+    gate,
+    path,
+    bushes,
+    stones,
+    canvas,
+  };
+}
+
 // The four bosses waiting at the end of the last street in the final encounter.
 const CITY_TEENS = [
   { x: 2032, color: '#6fa8ff', style: 'boy', scale: 1 },

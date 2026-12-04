@@ -1,6 +1,24 @@
 THE LAST JOURNEY — Android Edition (v2.2.11)
 =============================================
 
+THE LAST STAGE — THE STONE GARDEN
+---------------------------------
+- THE SCREEN TURNS OVER. Past the three keepers of the Verdant Wilds the
+  road opens onto a walled garden seen from above. It is still drawn in
+  two dimensions, but the camera looks down now: there is no jump, and
+  she is walked up, down, left and right.
+- BROWN EARTH, BUSHES AND STONES. The ground is warm brown, a worn path
+  winds to the far gate, and green and red bushes and dark brown stones
+  stand across it. The stones are solid; the bushes part for her.
+- ALL THREE WALK BEHIND HER. The two shadow knights are joined by the
+  brown one who held the last street — he is her third protector now.
+  All three trail behind her in a line, whichever way she turns.
+- THE LAST GATE. Walk into it and the journey ends. There is nothing
+  after it.
+- THE PAD GROWS TWO KEYS. In the garden the left pad carries UP and DOWN
+  beside LEFT and RIGHT, so one thumb covers all four ways; JUMP steps
+  aside while the garden is on screen, and RUN still sprints.
+
 THE NEWEST ROAD — THE VERDANT WILDS
 -----------------------------------
 This APK carries more than the v2.2.11 notes below it: the journey kept
@@ -80,6 +98,8 @@ WHAT'S NEW IN v2.2.11
   sprint, tap RUN to dash once learned.
 - The whole right column still sizes itself to the screen, so small and
   portrait phones keep every key above a finger's width.
+- IN THE STONE GARDEN the left pad adds UP and DOWN, and JUMP hides, so
+  the four ways of the top-down stage all sit under the left thumb.
 
 WHAT'S NEW IN v2.2.10
 ----------------------

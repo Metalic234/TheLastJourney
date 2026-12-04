@@ -6,7 +6,7 @@ import {
 import { drawText, wrapText, textWidth } from './font.js';
 import { GIRL, GIRL_SIT, drawGuardian, drawWisp, drawTeen, drawShield, drawDog, drawCrab, drawScorpion, drawSpider, drawSnowGiant, drawDolphin,
   drawTiger, drawWaterDragon, drawRat, drawElf, drawForestFairy, drawLoveGoddess, drawOceanGod } from './sprites.js';
-import { buildLevel, buildCityScene, groundAt, TOTAL_MEMORIES, LEVEL_COUNT } from './levels.js';
+import { buildLevel, buildCityScene, buildTopdownScene, groundAt, TOTAL_MEMORIES, LEVEL_COUNT } from './levels.js';
 import { AudioEngine } from './audio.js';
 import { Input } from './input.js';
 import { SHOP_ITEMS, drawShopOverlay } from './shop.js';
@@ -356,6 +356,8 @@ export class Game {
     this.dolphins = [];
     this.dolphinBridgesDone = new Set();
     this.bob = 0;
+    this.topdown = null;
+    this.gardenKeepers = [];
 
     this.cam = { x: 0, y: 0 };
     this.player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, onGround: true, anim: 0, stepT: 0 };
@@ -464,6 +466,8 @@ export class Game {
     this.ending = null;
     this.finale = null;
     this.bossBattle = null;
+    this.topdown = null;
+    this.gardenKeepers = [];
     this.note = null;
     this.paused = false;
     this.fade = 1;
@@ -596,6 +600,9 @@ export class Game {
   restartRoad() {
     this.paused = false;
     this.pauseIndex = 0;
+    // The garden is its own place, so a pause there begins it again rather
+    // than sending her back to the end of the green road.
+    if (this.topdown) { this.restartGarden(); return; }
     // The last street is a scene, not a road: there the fight is retried.
     // The finale flag lives on the village road that leads to it, so asking
     // the level alone answers the wrong question — it sent a pause on the last
@@ -630,6 +637,8 @@ export class Game {
     this.whaleDone = false;
     this.dolphins = [];
     this.dolphinBridgesDone.clear();
+    this.topdown = null;
+    this.gardenKeepers = [];
     this.lookedOut = false;
     this.climbEpilogue = false;
     this.storyMetal = false;
@@ -742,6 +751,13 @@ export class Game {
       this.updateParticles(dt);
       return;
     }
+    // The garden has its own walking: four ways across a plane instead of
+    // running along a road with a jump. Nothing below applies there.
+    if (this.topdown) {
+      this.updateTopdown(dt);
+      this.updateParticles(dt);
+      return;
+    }
     this.updatePlayer(dt);
     if (this.combat) {
       this.updateWilds(dt);
@@ -788,7 +804,7 @@ export class Game {
       if (this.level.finale) this.beginFinale();
       else if (this.level.ship) this.beginVoyage();
       else if (this.levelIndex < LEVEL_COUNT - 1) this.beginTransition();
-      else this.beginStoryEnding();
+      else { this.beginTopdown(); return; }
     }
   }
 
@@ -1568,6 +1584,161 @@ export class Game {
       },
       { at: 1.35, fn: () => { this.frozen = false; } },
     ]);
+  }
+
+  // ------------------------------------------------------- the stone garden
+  // The last road opens onto a garden seen from above. It is the one place in
+  // the journey where the screen looks down: four ways to walk, no jump, and
+  // the last gate waiting at the far end. The three who followed her here walk
+  // behind her, in a line, the way an escort walks.
+  beginTopdown() {
+    this.frozen = true;
+    this.card = null;
+    this.combat = null;
+    this.nearby = null;
+    this.audio.setBeam(false);
+    const td = buildTopdownScene();
+    this.topdown = td;
+
+    const p = this.player;
+    p.x = td.spawn.x;
+    p.y = td.spawn.y;
+    p.vx = 0;
+    p.vy = 0;
+    p.facing = 1;
+    p.anim = 0;
+    p.stepT = 0;
+    p.onGround = true;
+
+    this.cam = { x: 0, y: 0 };
+    this.cam.x = clamp(p.x - W / 2, 0, Math.max(0, td.w - W));
+    this.cam.y = clamp(p.y - H * 0.58, 0, Math.max(0, td.h - H));
+
+    // Two shadow knights and, for the first time, the brown one: the boss of
+    // the last street who would not let her pass is her third protector now.
+    this.gardenKeepers = [
+      { form: 'shadow', phase: 0.7, x: p.x - 12, y: p.y + 30, facing: 1, anim: 0 },
+      { form: 'shadow', phase: 2.4, x: p.x - 28, y: p.y + 54, facing: 1, anim: 0 },
+      { form: 'brown', phase: 0, x: p.x + 12, y: p.y + 78, facing: 1, anim: 0 },
+    ];
+
+    this.card = { numeral: td.numeral, title: td.name, t: 0, dur: 6.2 };
+    this.fade = 1;
+    this.fadeTarget = 0;
+    this.frozen = false;
+    this.hintT = 0;
+    this.audio.applyBiome('jungle');
+    this.audio.play('transition');
+  }
+
+  restartGarden() {
+    this.paused = false;
+    this.pauseIndex = 0;
+    this.mode = 'play';
+    this.ending = null;
+    this.finale = null;
+    this.bossBattle = null;
+    this.note = null;
+    this.lifeHP = null;
+    this.shieldHP = null;
+    this.stamina = this.staminaMax;
+    this.winded = false;
+    this.beginTopdown();
+  }
+
+  updateTopdown(dt) {
+    const td = this.topdown;
+    const p = this.player;
+    const canControl = !this.frozen && !this.finale;
+
+    let dx = 0;
+    let dy = 0;
+    if (canControl) {
+      dx = (this.input.down('right') ? 1 : 0) - (this.input.down('left') ? 1 : 0);
+      dy = (this.input.down('down') ? 1 : 0) - (this.input.down('up') ? 1 : 0);
+    }
+    if (dx && dy) {
+      dx *= Math.SQRT1_2;
+      dy *= Math.SQRT1_2;
+    }
+
+    const run = canControl && this.input.down('dash') && (dx || dy) && this.stamina > 0;
+    if (run) {
+      this.stamina = Math.max(0, this.stamina - dt * 26);
+      if (this.stamina <= 0) this.winded = true;
+    } else {
+      this.stamina = Math.min(this.staminaMax, this.stamina + dt * 20);
+      if (this.winded && this.stamina >= 35) this.winded = false;
+    }
+    const speed = run ? 112 : 70;
+
+    p.vx = damp(p.vx, dx * speed, 14, dt);
+    p.vy = damp(p.vy, dy * speed, 14, dt);
+    if (dx !== 0) p.facing = dx > 0 ? 1 : -1;
+
+    let nx = p.x + p.vx * dt;
+    let ny = p.y + p.vy * dt;
+    // The dark stones are solid; the bushes close over her boots and part.
+    for (const s of td.stones) {
+      const rr = s.r + 5;
+      const sx = nx - s.x;
+      const sy = ny - s.y;
+      const d2 = sx * sx + sy * sy;
+      if (d2 < rr * rr && d2 > 0.0001) {
+        const d = Math.sqrt(d2);
+        nx = s.x + (sx / d) * rr;
+        ny = s.y + (sy / d) * rr;
+      }
+    }
+    p.x = clamp(nx, 14, td.w - 14);
+    p.y = clamp(ny, 18, td.h - 12);
+
+    const moving = Math.hypot(p.vx, p.vy) > 8;
+    if (moving) {
+      p.anim += dt * 6.2;
+      p.stepT += dt * 4.2;
+      if (p.stepT >= 1) {
+        p.stepT = 0;
+        this.audio.play('step');
+      }
+    }
+
+    this.updateGardenKeepers(dt);
+
+    const tx = clamp(p.x - W / 2, 0, Math.max(0, td.w - W));
+    const ty = clamp(p.y - H * 0.58, 0, Math.max(0, td.h - H));
+    this.cam.x = damp(this.cam.x, tx, 3.2, dt);
+    this.cam.y = damp(this.cam.y, ty, 3.2, dt);
+
+    const gx = td.gate.x + td.gate.w / 2;
+    const gy = td.gate.y + td.gate.h - 4;
+    if (Math.hypot(p.x - gx, p.y - gy) < 26) this.beginGardenEnding();
+  }
+
+  updateGardenKeepers(dt) {
+    for (let i = 0; i < this.gardenKeepers.length; i++) {
+      const k = this.gardenKeepers[i];
+      const lead = i === 0 ? this.player : this.gardenKeepers[i - 1];
+      const dx = lead.x - k.x;
+      const dy = lead.y - k.y;
+      const d = Math.hypot(dx, dy);
+      const want = 26 + i * 5;
+      if (d > want) {
+        const step = Math.min(d - want, Math.max(30, d * 2.4) * dt * 3.4);
+        k.x += (dx / d) * step;
+        k.y += (dy / d) * step;
+        k.anim += dt * 6;
+        if (Math.abs(dx) > 1) k.facing = dx > 0 ? 1 : -1;
+      }
+      k.x = clamp(k.x, 10, this.topdown.w - 10);
+      k.y = clamp(k.y, 14, this.topdown.h - 8);
+    }
+  }
+
+  beginGardenEnding() {
+    this.topdown = null;
+    this.gardenKeepers = [];
+    this.beginStoryEnding();
   }
 
   // The last street. She sits, the knights raise their shields, the four answer.
@@ -4191,13 +4362,13 @@ export class Game {
     this.combat = null;
     this.mode = 'ending';
     this.ending = {
-      name: 'THE VERDANT WILDS',
-      continued: true,
+      name: 'THE STONE GARDEN',
+      continued: false,
       lines: [
-        'THE FAIRY FALLS. THE LADY FALLS. THE SEA GOES QUIET.',
-        'THE FOREST LETS HER WALK OUT OF IT, FLOWER BY FLOWER.',
-        'THE AIR IS WARM. NOTHING LEFT IN IT WANTS HER DEAD.',
-        'THE ROAD ENDS HERE — FOR NOW.',
+        'THE LAST GATE OPENS ONTO WARM, QUIET AIR.',
+        'THE FAIRY, THE LADY AND THE BROWN ONE WALK BEHIND HER.',
+        'THREE KEEPERS, THREE SHADOWS — AND NONE OF THEM ALONE.',
+        'THE LAST JOURNEY ENDS HERE.',
       ],
       count: this.found.size,
       powers: this.powers.size,
@@ -5208,6 +5379,12 @@ export class Game {
 
     if (this.lookout) {
       this.drawLookout(g);
+      this.drawOverlays(g);
+      return;
+    }
+
+    if (this.topdown) {
+      this.drawTopdown(g);
       this.drawOverlays(g);
       return;
     }
@@ -6980,6 +7157,162 @@ export class Game {
     g.restore();
   }
 
+  // ------------------------------------------------- the stone garden, drawn
+  // A plane of earth seen from above. Everything that stands on it is sorted
+  // by the ground it stands on, so the near bushes hide the far ones and the
+  // girl can walk behind a stone. That ordering, and the shadow under each
+  // thing, is the whole of the false depth: the sprites are the same flat
+  // ones as the roads.
+  drawTopdown(g) {
+    const td = this.topdown;
+    const cx = Math.round(this.cam.x);
+    const cy = Math.round(this.cam.y);
+    g.fillStyle = '#2e2013';
+    g.fillRect(0, 0, W, H);
+    g.drawImage(td.canvas, cx, cy, W, H, 0, 0, W, H);
+
+    const seen = (x, y, pad) => x > cx - pad && x < cx + W + pad && y > cy - pad && y < cy + H + pad;
+    const items = [];
+    for (const b of td.bushes) {
+      if (seen(b.x, b.y, 26)) items.push({ y: b.y, draw: () => this.drawGardenBush(g, b, cx, cy) });
+    }
+    for (const s of td.stones) {
+      if (seen(s.x, s.y, 24)) items.push({ y: s.y, draw: () => this.drawGardenStone(g, s, cx, cy) });
+    }
+    items.push({ y: td.gate.y + td.gate.h, draw: () => this.drawGardenGate(g, td, cx, cy) });
+    for (const k of this.gardenKeepers) {
+      items.push({ y: k.y, draw: () => this.drawGardenKeeper(g, k, cx, cy) });
+    }
+    items.push({ y: this.player.y, draw: () => this.drawGardenGirl(g, cx, cy) });
+    items.sort((a, b) => a.y - b.y);
+    for (const it of items) it.draw();
+
+    if (this.card) {
+      drawText(g, 'ARROWS OR WASD WALK   SHIFT RUN', W / 2, H - 14, {
+        align: 'center', color: 'rgba(238,226,200,0.62)', scale: 1, shadow: '#000000',
+      });
+    }
+  }
+
+  drawGardenBush(g, b, cx, cy) {
+    const x = b.x - cx;
+    const y = b.y - cy;
+    g.save();
+    g.translate(x, y + 2);
+    g.scale(1, 0.42);
+    disc(g, 0, 0, b.r + 3, 'rgba(20,12,6,0.3)');
+    g.restore();
+    const base = b.red ? '#8a2f2a' : b.tone > 0.5 ? '#2f6b32' : '#28592c';
+    const lit = b.red ? '#b5453a' : '#3f8a3f';
+    const shade = b.red ? '#5e1f1e' : '#1c3f22';
+    disc(g, x, y - b.r * 0.45, b.r, base);
+    disc(g, x - b.r * 0.42, y - b.r * 0.9, b.r * 0.68, lit);
+    disc(g, x + b.r * 0.45, y - b.r * 0.62, b.r * 0.55, shade);
+    if (b.red) {
+      g.fillStyle = '#e8c46a';
+      g.fillRect(Math.round(x - 2), Math.round(y - b.r * 0.95), 1, 1);
+      g.fillRect(Math.round(x + 3), Math.round(y - b.r * 0.6), 1, 1);
+      g.fillRect(Math.round(x + 1), Math.round(y - b.r * 1.25), 1, 1);
+    } else {
+      g.fillStyle = 'rgba(170,226,148,0.55)';
+      g.fillRect(Math.round(x - 3), Math.round(y - b.r), 1, 1);
+      g.fillRect(Math.round(x + 2), Math.round(y - b.r * 0.65), 1, 1);
+    }
+  }
+
+  drawGardenStone(g, s, cx, cy) {
+    const x = s.x - cx;
+    const y = s.y - cy;
+    g.save();
+    g.translate(x, y + 1);
+    g.scale(1, 0.4);
+    disc(g, 0, 0, s.r + 3, 'rgba(16,9,4,0.36)');
+    g.restore();
+    disc(g, x, y - s.r * 0.38, s.r, '#3a2a1b');
+    disc(g, x - s.r * 0.22, y - s.r * 0.66, s.r * 0.74, '#4a3524');
+    disc(g, x - s.r * 0.4, y - s.r * 0.92, s.r * 0.36, '#6a4d31');
+    g.fillStyle = 'rgba(20,12,6,0.55)';
+    g.fillRect(Math.round(x + s.r * 0.1), Math.round(y - s.r * 0.3), Math.max(1, Math.round(s.r * 0.42)), 1);
+  }
+
+  drawGardenGate(g, td, cx, cy) {
+    const gx = td.gate.x - cx;
+    const gy = td.gate.y + td.gate.h - cy;
+    const w = td.gate.w;
+    const h = td.gate.h;
+    g.save();
+    g.translate(gx + w / 2, gy + 3);
+    g.scale(1, 0.36);
+    disc(g, 0, 0, w * 0.62, 'rgba(16,9,4,0.42)');
+    g.restore();
+    // two piers of dark stone
+    for (const side of [0, 1]) {
+      const px0 = gx + (side ? w - 14 : 0);
+      g.fillStyle = '#4a3524';
+      g.fillRect(px0, gy - h, 14, h + 2);
+      g.fillStyle = '#5f452d';
+      g.fillRect(px0 + 2, gy - h, 6, h + 2);
+      g.fillStyle = '#332418';
+      g.fillRect(px0 + 10, gy - h, 4, h + 2);
+    }
+    // the lintel across the top
+    g.fillStyle = '#3a2a1b';
+    g.fillRect(gx - 4, gy - h - 13, w + 8, 15);
+    g.fillStyle = '#5f452d';
+    g.fillRect(gx - 2, gy - h - 11, w + 4, 6);
+    // the seam of light in the doorway, breathing
+    const pulse = 0.6 + Math.sin(this.time * 2.2) * 0.2;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.fillStyle = rgba('#ffd9a0', 0.14 + pulse * 0.12);
+    g.fillRect(gx + 15, gy - h + 3, w - 30, h - 3);
+    glow(g, gx + w / 2, gy - h * 0.45, 42, '#ffca7a', 0.2 + pulse * 0.1);
+    g.restore();
+    drawText(g, 'THE LAST GATE', gx + w / 2, gy - h - 25, {
+      align: 'center', color: 'rgba(240,220,180,0.72)', scale: 1, shadow: '#000000',
+    });
+  }
+
+  drawGardenGirl(g, cx, cy) {
+    const p = this.player;
+    const x = Math.round(p.x - cx);
+    const y = Math.round(p.y - cy);
+    const moving = Math.hypot(p.vx, p.vy) > 8;
+    const sprite = moving ? GIRL.walk[Math.floor(p.anim) % 4] : GIRL.idle[0];
+    const bob = moving
+      ? (Math.floor(p.anim) % 2 ? -1 : 0)
+      : (Math.sin(this.time * 1.3) > 0.4 ? -1 : 0);
+    g.save();
+    g.translate(x, y + 1);
+    g.scale(1, 0.4);
+    disc(g, 0, 0, 7, 'rgba(20,12,6,0.42)');
+    g.restore();
+    g.save();
+    g.translate(x, y + bob);
+    if (p.facing < 0) g.scale(-1, 1);
+    g.drawImage(sprite, -6, -19);
+    g.restore();
+  }
+
+  drawGardenKeeper(g, k, cx, cy) {
+    const x = Math.round(k.x - cx);
+    const y = Math.round(k.y - cy);
+    g.save();
+    g.translate(x, y + 1);
+    g.scale(1, 0.38);
+    disc(g, 0, 0, k.form === 'brown' ? 12 : 10, 'rgba(18,10,6,0.4)');
+    g.restore();
+    if (k.form === 'brown') {
+      drawTeen(g, x, y, this.time, {
+        color: '#b07a4a', style: 'big', scale: 0.86, flare: 0.42, facing: k.facing,
+      });
+    } else {
+      drawGuardian(g, x, y, this.time, k.phase, {
+        scale: 0.74, alpha: 0.95, eye: '#c6d6ea', lean: 0, eyeGlow: 0.24,
+      });
+    }
+  }
+
   drawOverlays(g) {
     // the colour of the memory she just took, breathing over the frame
     if (this.memorySurge) {
@@ -7217,6 +7550,9 @@ export class Game {
       const baseY = 236;
       drawGuardian(g, W / 2 - 34, baseY, this.time, 1.2, { scale: 0.8, alpha: 0.5, eye: '#b9c6da' });
       drawGuardian(g, W / 2 + 34, baseY, this.time, 3.9, { scale: 0.8, alpha: 0.5, eye: '#b9c6da' });
+      drawTeen(g, W / 2 + 84, baseY, this.time, {
+        color: '#b07a4a', style: 'big', scale: 0.66, flare: 0.3, facing: -1,
+      });
       g.globalAlpha = ta * 1.5;
       g.drawImage(GIRL.idle[0], Math.round(W / 2) - 6, baseY - 19);
       g.restore();

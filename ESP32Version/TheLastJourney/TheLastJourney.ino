@@ -5,9 +5,11 @@
  *   TFT via SPI, configured in TFT_eSPI's User_Setup.h
  *   Button LEFT   -> GPIO 32 -> GND
  *   Button RIGHT  -> GPIO 33 -> GND
- *   Button JUMP   -> GPIO 25 -> GND
- *   Button SHARD  -> GPIO 26 -> GND
+ *   Button JUMP   -> GPIO 25 -> GND   (UP in the garden)
+ *   Button SHARD  -> GPIO 26 -> GND   (DOWN in the garden)
  * Buttons use the internal pull-ups, so they read LOW when pressed.
+ * In the last stage the screen looks down on the garden: the four buttons
+ * become four ways to walk, LEFT/RIGHT and JUMP(up)/SHARD(down).
  *
  * The game renders into a 320x180 RGB565 buffer; the display shows it
  * letterboxed in the middle of a 320x240 panel.
