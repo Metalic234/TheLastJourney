@@ -6,7 +6,9 @@ import {
 import { drawText, wrapText, textWidth } from './font.js';
 import { GIRL, GIRL_SIT, drawGuardian, drawWisp, drawTeen, drawShield, drawDog, drawCrab, drawScorpion, drawSpider, drawSnowGiant, drawDolphin,
   drawTiger, drawWaterDragon, drawRat, drawElf, drawForestFairy, drawLoveGoddess, drawOceanGod } from './sprites.js';
-import { buildLevel, buildCityScene, buildTopdownScene, groundAt, TOTAL_MEMORIES, LEVEL_COUNT } from './levels.js';
+import {
+  buildLevel, buildCityScene, buildTopdownScene, groundAt, TOTAL_MEMORIES, LEVEL_COUNT, LEVEL_LIST,
+} from './levels.js';
 import { AudioEngine } from './audio.js';
 import { Input } from './input.js';
 import { SHOP_ITEMS, drawShopOverlay } from './shop.js';
@@ -26,6 +28,23 @@ const SHIELD_MAX = 26;
 const foeSpeed = (foe) => (foe && foe.ice > 0 ? 0.55 : 1);
 // The peddler's three X powers, and how much harder each one bites.
 const POWER_BITE = { fire: 0.15, ice: 0.14, elec: 0.18 };
+
+// The road she saved, and the code that opens the developer's room.
+const SAVE_KEY = 'thelastjourney.save.v1';
+const DEV_CODE = '234';
+
+function readSave() {
+  try {
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw);
+    if (!data || data.v !== 1 || typeof data.stage !== 'number') return null;
+    return data;
+  } catch (e) {
+    return null;
+  }
+}
 
 // Her bar runs purple at full, then down through blue, green, yellow and
 // orange to red. At nothing there is no colour left at all: it is black.
@@ -310,9 +329,22 @@ export class Game {
     this.input = new Input();
     this.audio = new AudioEngine();
 
-    this.mode = 'title';
+    this.mode = 'menu';
     this.time = 0;
     this.titleT = 0;
+    // The menu that greets her: its page, the row under the cursor, and the
+    // two things kept for the session rather than the road.
+    this.menuPage = 'root';
+    this.menuIndex = 0;
+    this.menuNotice = null;
+    this.menuNoticeT = 0;
+    this.devMode = false;
+    this.devDigits = ['', '', ''];
+    this.devSlot = 0;
+    this.devWrong = false;
+    this.devShake = 0;
+    this.saveData = readSave();
+    this.savedFlash = 0;
     this.level = null;
     this.levelIndex = 0;
     this.found = new Set();
@@ -534,15 +566,18 @@ export class Game {
   pauseRows() {
     return [
       { id: 'resume', label: 'RESUME' },
+      { id: 'save', label: 'SAVE GAME', value: this.savedFlash > 0 ? 'SAVED' : 'PRESS E' },
       { id: 'restart', label: 'RESTART THIS ROAD' },
       { id: 'sound', label: 'SOUND', value: this.audio.muted ? 'OFF' : 'ON' },
-      { id: 'quit', label: 'QUIT TO THE TITLE' },
+      { id: 'menu', label: 'QUIT TO THE MENU' },
     ];
   }
 
   openPause() {
     this.paused = true;
     this.pauseIndex = 0;
+    this.saveData = readSave();
+    this.savedFlash = 0;
     this.audio.setBeam(false);
     this.audio.play('whisper');
   }
@@ -588,6 +623,14 @@ export class Game {
       case 'restart':
         this.restartRoad();
         break;
+      case 'save': {
+        const ok = this.saveNow();
+        this.savedFlash = 2.2;
+        this.menuNotice = ok ? 'THE ROAD IS KEPT' : 'THE ROAD COULD NOT BE KEPT';
+        this.menuNoticeT = 2.2;
+        this.audio.play(ok ? 'memory' : 'whisper');
+        break;
+      }
       case 'sound':
         this.toggleSound();
         break;
@@ -620,7 +663,14 @@ export class Game {
   quitToTitle() {
     this.paused = false;
     this.pauseIndex = 0;
-    this.mode = 'title';
+    this.mode = 'menu';
+    this.menuPage = 'root';
+    this.menuIndex = 0;
+    this.menuNotice = null;
+    this.menuNoticeT = 0;
+    this.savedFlash = 0;
+    this.saveData = readSave();
+    this.titleT = 0;
     this.ending = null;
     this.finale = null;
     this.bossBattle = null;
@@ -652,6 +702,340 @@ export class Game {
     this.audio.setBeam(false);
     this.audio.applyBiome('forest');
     this.audio.play('whisper');
+  }
+
+  // ------------------------------------------------------------ main menu
+  // The game opens here now. A new journey, the road she saved, the options
+  // behind which the developer's room waits, or the way out.
+  menuRows() {
+    if (this.menuPage === 'options') {
+      return [
+        { id: 'sound', label: 'SOUND', value: this.audio.muted ? 'OFF' : 'ON' },
+        { id: 'dev', label: 'DEVELOPER MODE', value: this.devMode ? 'ON' : 'OFF' },
+        ...(this.devMode ? [{ id: 'stages', label: 'STAGE SELECT', value: 'OPEN' }] : []),
+        { id: 'back', label: 'BACK' },
+      ];
+    }
+    return [
+      { id: 'new', label: 'START NEW' },
+      { id: 'load', label: 'LOAD', value: this.saveData ? this.saveLabel() : 'EMPTY' },
+      { id: 'options', label: 'OPTIONS' },
+      { id: 'exit', label: 'EXIT' },
+    ];
+  }
+
+  saveLabel() {
+    const d = this.saveData;
+    if (!d) return 'EMPTY';
+    if (d.garden) return 'X';
+    return LEVEL_LIST[d.stage] ? LEVEL_LIST[d.stage].numeral : 'I';
+  }
+
+  notice(text) {
+    this.menuNotice = text;
+    this.menuNoticeT = 2.4;
+  }
+
+  startNew() {
+    this.menuPage = 'root';
+    this.menuIndex = 0;
+    this.savedFlash = 0;
+    this.startGame();
+  }
+
+  exitGame() {
+    // On the desktop build this closes the window; a browser refuses, so it
+    // leaves a plain farewell rather than pretending.
+    const neu = typeof window !== 'undefined' ? window.Neutralino : null;
+    try {
+      if (neu && neu.app && typeof neu.app.exit === 'function') neu.app.exit();
+    } catch (e) { /* the browser has no window to close */ }
+    try {
+      if (typeof window !== 'undefined') window.close();
+    } catch (e) { /* not ours to close */ }
+    this.mode = 'closed';
+  }
+
+  // Every road, and the garden at the end of them, open from the first press.
+  devStages() {
+    const list = LEVEL_LIST.map((l, i) => ({ index: i, numeral: l.numeral, name: l.name }));
+    list.push({ garden: true, numeral: 'X', name: 'THE STONE GARDEN' });
+    return list;
+  }
+
+  devStart(entry) {
+    this.devMode = true;
+    this.menuPage = 'root';
+    this.menuIndex = 0;
+    this.devWrong = false;
+    this.devShake = 0;
+    this.startGame();
+    this.devMode = true;
+    if (entry.garden) {
+      this.loadLevel(LEVEL_COUNT - 1);
+      this.beginTopdown();
+    } else {
+      this.loadLevel(clamp(entry.index, 0, LEVEL_COUNT - 1));
+    }
+    this.souls = 9999;
+    this.mode = 'play';
+    this.paused = false;
+  }
+
+  openPassword() {
+    this.menuPage = 'password';
+    this.menuIndex = 0;
+    this.devDigits = ['', '', ''];
+    this.devSlot = 0;
+    this.devWrong = false;
+    this.devShake = 0;
+    this.notice('');
+    this.audio.play('power');
+  }
+
+  devDigit(d) {
+    this.devDigits[this.devSlot] = d;
+    this.devSlot = Math.min(2, this.devSlot + 1);
+    this.audio.play('step');
+  }
+
+  devNudge(dir) {
+    const cur = this.devDigits[this.devSlot] === '' ? 0 : Number(this.devDigits[this.devSlot]);
+    this.devDigits[this.devSlot] = String((cur + dir + 10) % 10);
+    this.audio.play('step');
+  }
+
+  submitDevCode() {
+    if (this.devDigits.join('') === DEV_CODE) {
+      this.devMode = true;
+      this.menuPage = 'stages';
+      this.menuIndex = 0;
+      this.devWrong = false;
+      this.audio.play('power');
+      return;
+    }
+    this.devWrong = true;
+    this.devShake = 1;
+    this.notice('THAT IS NOT THE CODE');
+    this.audio.play('whisper');
+  }
+
+  updateMenu(dt) {
+    if (this.menuNoticeT > 0) this.menuNoticeT -= dt;
+    this.devShake = Math.max(0, this.devShake - dt * 3);
+    if (this.menuPage === 'password') {
+      this.updatePassword(dt);
+      return;
+    }
+
+    const staging = this.menuPage === 'stages';
+    const rows = staging ? this.devStages() : this.menuRows();
+    const total = staging ? rows.length + 1 : rows.length;
+    this.menuIndex = clamp(this.menuIndex || 0, 0, total - 1);
+
+    if (staging) {
+      if (this.input.pressed('up')) this.menuIndex = Math.max(0, this.menuIndex - 3);
+      if (this.input.pressed('down')) this.menuIndex = Math.min(total - 1, this.menuIndex + 3);
+      if (this.input.pressed('left')) this.menuIndex = (this.menuIndex + total - 1) % total;
+      if (this.input.pressed('right')) this.menuIndex = (this.menuIndex + 1) % total;
+      if (this.input.pressed('up') || this.input.pressed('down')
+        || this.input.pressed('left') || this.input.pressed('right')) this.audio.play('step');
+    } else {
+      if (this.input.pressed('up') || this.input.pressed('left')) {
+        this.menuIndex = (this.menuIndex + total - 1) % total;
+        this.audio.play('step');
+      }
+      if (this.input.pressed('down') || this.input.pressed('right')) {
+        this.menuIndex = (this.menuIndex + 1) % total;
+        this.audio.play('step');
+      }
+    }
+
+    if (this.input.consume('pause') && this.menuPage !== 'root') {
+      this.menuPage = 'root';
+      this.menuIndex = 0;
+      this.devWrong = false;
+      this.audio.play('whisper');
+      return;
+    }
+    if (!this.input.consume('interact')) return;
+
+    if (staging) {
+      if (this.menuIndex >= rows.length) {
+        this.menuPage = 'options';
+        this.menuIndex = 0;
+        this.audio.play('whisper');
+        return;
+      }
+      this.devStart(rows[this.menuIndex]);
+      return;
+    }
+
+    const row = rows[this.menuIndex];
+    switch (row.id) {
+      case 'new':
+        this.startNew();
+        break;
+      case 'load':
+        this.loadFromSave();
+        break;
+      case 'options':
+        this.menuPage = 'options';
+        this.menuIndex = 0;
+        this.audio.play('power');
+        break;
+      case 'exit':
+        this.exitGame();
+        break;
+      case 'sound':
+        this.toggleSound();
+        break;
+      case 'dev':
+        if (this.devMode) {
+          this.devMode = false;
+          this.notice('DEVELOPER MODE OFF');
+          this.menuIndex = 0;
+          this.audio.play('whisper');
+        } else {
+          this.openPassword();
+        }
+        break;
+      case 'stages':
+        this.menuPage = 'stages';
+        this.menuIndex = 0;
+        this.audio.play('power');
+        break;
+      default:
+        this.menuPage = 'root';
+        this.menuIndex = 0;
+        this.audio.play('whisper');
+        break;
+    }
+  }
+
+  updatePassword(dt) {
+    for (const code of this.input.takeRaw()) {
+      if (code.startsWith('Digit') || code.startsWith('Numpad')) {
+        const d = code.slice(-1);
+        if (/^[0-9]$/.test(d)) this.devDigit(d);
+      } else if (code === 'Backspace') {
+        this.devSlot = Math.max(0, this.devSlot - 1);
+        this.devDigits[this.devSlot] = '';
+        this.audio.play('step');
+      }
+    }
+    if (this.input.pressed('left')) this.devSlot = (this.devSlot + 2) % 3;
+    if (this.input.pressed('right')) this.devSlot = (this.devSlot + 1) % 3;
+    if (this.input.pressed('left') || this.input.pressed('right')) this.audio.play('step');
+    if (this.input.pressed('up')) this.devNudge(1);
+    if (this.input.pressed('down')) this.devNudge(-1);
+
+    if (this.input.consume('pause')) {
+      this.menuPage = 'options';
+      this.menuIndex = 0;
+      this.devWrong = false;
+      this.audio.play('whisper');
+      return;
+    }
+    if (this.input.consume('interact')) this.submitDevCode();
+  }
+
+  // ---------------------------------------------------------- saving a road
+  // The purse, the memories, the wares and the place she stands, kept in the
+  // browser's own store so the journey can be picked up cold.
+  heroHPNow() {
+    if (this.bossBattle) return this.bossBattle.hero.hp;
+    if (this.combat) return this.combat.hp;
+    if (this.lifeHP != null) return this.lifeHP;
+    return null;
+  }
+
+  saveNow() {
+    if (!this.level) return false;
+    const hp = this.heroHPNow();
+    const data = {
+      v: 1,
+      at: Date.now(),
+      stage: this.levelIndex,
+      dev: this.devMode,
+      souls: this.souls,
+      found: [...this.found],
+      powers: [...this.powers],
+      bought: [...this.bought.entries()],
+      lifeHP: typeof hp === 'number' ? hp : null,
+      shieldHP: typeof this.shieldHP === 'number' ? this.shieldHP : null,
+    };
+    if (this.topdown) {
+      data.garden = true;
+      data.x = this.player.x;
+      data.y = this.player.y;
+    } else {
+      data.x = this.player.x;
+    }
+    try {
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      this.saveData = data;
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  async loadFromSave() {
+    const data = readSave();
+    if (!data) {
+      this.notice('NO SAVED ROAD');
+      this.audio.play('whisper');
+      return;
+    }
+    this.saveData = data;
+    const hp = data.lifeHP;
+    const shield = data.shieldHP;
+    await this.startGame();
+    this.mode = 'play';
+    this.found = new Set(Array.isArray(data.found) ? data.found : []);
+    this.powers = new Set(Array.isArray(data.powers) ? data.powers : []);
+    this.bought = new Map(Array.isArray(data.bought) ? data.bought : []);
+    this.souls = data.souls || 0;
+    this.devMode = !!data.dev;
+    this.stamina = this.staminaMax;
+    this.winded = false;
+    this.lifeHP = typeof hp === 'number' ? hp : null;
+    this.shieldHP = typeof shield === 'number' ? shield : null;
+    this.savedFlash = 0;
+
+    if (data.garden) {
+      this.loadLevel(LEVEL_COUNT - 1);
+      this.beginTopdown();
+      // beginTopdown gives her a whole breath; the saved one is put back.
+      this.lifeHP = typeof hp === 'number' ? hp : this.lifeMax;
+      this.shieldHP = typeof shield === 'number' ? shield : null;
+      if (typeof data.x === 'number') this.player.x = clamp(data.x, 16, this.topdown.w - 16);
+      if (typeof data.y === 'number') this.player.y = clamp(data.y, 16, this.topdown.h - 16);
+      this.cam.x = clamp(this.player.x - W / 2, 0, Math.max(0, this.topdown.w - W));
+      this.cam.y = clamp(this.player.y - H * 0.58, 0, Math.max(0, this.topdown.h - H));
+    } else {
+      this.loadLevel(clamp(Math.round(data.stage) || 0, 0, LEVEL_COUNT - 1));
+      if (typeof data.x === 'number') {
+        const x = clamp(data.x, 8, this.level.width - 8);
+        this.player.x = x;
+        this.player.y = groundAt(this.level, x);
+        this.checkpointX = x;
+        this.cam.x = clamp(x - W * 0.4, 0, Math.max(0, this.level.width - W));
+      }
+    }
+    this.mode = 'play';
+    this.paused = false;
+    this.menuPage = 'root';
+    this.hintT = 0;
+    this.card = {
+      numeral: this.level ? this.level.numeral : 'I',
+      title: 'THE ROAD RESUMES',
+      t: 0,
+      dur: 3.2,
+    };
+    this.audio.applyBiome(this.moodBiome());
+    this.audio.play('power');
   }
 
   // ---------------------------------------------------------------- loop
@@ -686,13 +1070,24 @@ export class Game {
     this.updateTimeline(dt);
 
     if (this.input.consume('mute')) this.toggleSound();
+    if (this.savedFlash > 0) this.savedFlash -= dt;
+    // The developer keeps their purse: it is topped up, never spent away.
+    if (this.mode === 'play' && this.devMode) this.souls = Math.max(this.souls, 9999);
 
-    if (this.mode === 'title') {
+    if (this.mode === 'closed') {
+      // A browser will not close its own tab: the farewell screen is a door
+      // back for anyone who did not mean to leave.
+      if (this.input.consume('pause') || this.input.consume('interact')) this.quitToTitle();
+      return;
+    }
+
+    if (this.mode === 'menu' || this.mode === 'title') {
+      this.mode = 'menu';
       this.titleT += dt;
       this.emitAmbient(dt);
       this.updateParticles(dt);
       this.updateGuardians(dt, true);
-      if (this.input.consumeAny() || this.input.pressed('interact')) this.startGame();
+      this.updateMenu(dt);
       return;
     }
 
@@ -1481,12 +1876,12 @@ export class Game {
       this.audio.play('whisper');
       return;
     }
-    if (this.souls < item.cost) {
+    if (!this.devMode && this.souls < item.cost) {
       s.notice = { text: 'SHE HAS NO SOULS LEFT TO GIVE.', t: 1.8, color: '#8a8296' };
       this.audio.play('whisper');
       return;
     }
-    this.souls -= item.cost;
+    if (!this.devMode) this.souls -= item.cost;
     this.bought.set(item.id, owned + 1);
     this.applyUpgrade(item.id);
     this.audio.play('memory');
@@ -5719,6 +6114,11 @@ export class Game {
     g.globalAlpha = 1;
     g.globalCompositeOperation = 'source-over';
 
+    if (this.mode === 'closed') {
+      this.drawClosed(g);
+      return;
+    }
+
     if (this.voyage) {
       this.drawVoyage(g);
       this.drawOverlays(g);
@@ -7351,6 +7751,11 @@ export class Game {
     drawText(g, `SOULS ${this.souls}`, x + 42, y, {
       color: this.souls > 0 ? '#ffd9a0' : '#5d566e', scale: 1,
     });
+    if (this.devMode) {
+      drawText(g, 'DEV', W - 10, y, {
+        align: 'right', color: '#c9a6ff', scale: 1, spacing: 1,
+      });
+    }
     // the powers the bosses left her, each in its own colour
     let px = x;
     for (const pw of POWERS) {
@@ -7844,7 +8249,10 @@ export class Game {
       g.fillStyle = `rgba(0,0,0,${clamp(this.fade, 0, 1)})`;
       g.fillRect(0, 0, W, H);
     }
-    if (this.mode === 'title') this.drawTitle(g);
+    if (this.mode === 'menu' || this.mode === 'title') {
+      this.drawTitle(g);
+      this.drawMenu(g);
+    }
     if (this.note) this.drawNote(g);
     if (this.shop && this.shop.open) drawShopOverlay(g, this);
     if (this.paused) this.drawPause(g);
@@ -7889,13 +8297,6 @@ export class Game {
     drawText(g, 'SHE DOES NOT SPEAK. THE SHADOWS DO NOT EITHER.', W / 2, 86, {
       align: 'center', color: '#918aa4', scale: 1, spacing: 1,
     });
-
-    const blink = 0.45 + 0.55 * Math.abs(Math.sin(t * 1.7));
-    if (t > 1.4) {
-      g.globalAlpha = blink;
-      drawText(g, 'PRESS ANY KEY', W / 2, 110, { align: 'center', color: '#e8e2f2', scale: 1, spacing: 3 });
-      g.globalAlpha = a;
-    }
 
     g.globalAlpha = a * 0.72;
     drawText(g, 'A / D  OR  ARROWS  WALK      W  JUMP      E  REMEMBER', W / 2, H - 22, {
@@ -7943,10 +8344,10 @@ export class Game {
   drawPause(g) {
     const rows = this.pauseRows();
     const px = 132;
-    const py = 54;
+    const py = 44;
     const pw = W - 264;
-    const ph = 170;
-    const top = py + 50;
+    const ph = 190;
+    const top = py + 52;
     const rowH = 22;
 
     g.save();
@@ -8000,13 +8401,234 @@ export class Game {
 
     // Phones have no Escape: the overlay's arrows and E drive the same rows.
     const touch = typeof window !== 'undefined' && !!window.__touchButtons;
+    const hint = this.menuNoticeT > 0 && this.menuNotice
+      ? this.menuNotice
+      : touch ? 'ARROWS CHOOSE     E  CHOOSE' : 'W S CHOOSE     E  CHOOSE     ESC  BACK';
     drawText(
       g,
-      touch ? 'ARROWS CHOOSE     E  CHOOSE' : 'W S CHOOSE     E  CHOOSE     ESC  BACK',
+      hint,
       W / 2, py + ph - 10,
-      { align: 'center', color: '#8d869f', scale: 1, spacing: 1 },
+      {
+        align: 'center',
+        color: this.menuNoticeT > 0 ? '#ffd9a0' : '#8d869f',
+        scale: 1,
+        spacing: 1,
+      },
     );
     g.restore();
+  }
+
+  // ------------------------------------------------------------ the menu
+  drawMenuWindow(g, px, py, pw, ph) {
+    g.fillStyle = 'rgba(3,3,7,0.62)';
+    g.fillRect(0, 0, W, H);
+    g.fillStyle = 'rgba(18,13,26,0.96)';
+    g.fillRect(px, py, pw, ph);
+    g.fillStyle = 'rgba(190,170,220,0.32)';
+    g.fillRect(px, py, pw, 1);
+    g.fillRect(px, py + ph - 1, pw, 1);
+    g.fillRect(px, py, 1, ph);
+    g.fillRect(px + pw - 1, py, 1, ph);
+  }
+
+  drawMenuRow(g, px, pw, y, rowH, label, value, sel) {
+    if (sel) {
+      g.fillStyle = 'rgba(150,120,190,0.22)';
+      g.fillRect(px + 8, y - 6, pw - 16, rowH - 4);
+      g.fillStyle = '#ffd9a0';
+      g.beginPath();
+      g.moveTo(px + 15, y - 1);
+      g.lineTo(px + 15, y + 4);
+      g.lineTo(px + 20, y + 1.5);
+      g.closePath();
+      g.fill();
+    }
+    drawText(g, label, px + 26, y, {
+      color: sel ? '#ffffff' : '#b9b2c8', scale: 1, spacing: 1,
+    });
+    if (value) {
+      drawText(g, value, px + pw - 14, y, {
+        align: 'right',
+        color: value === 'OFF' || value === 'EMPTY' ? '#8a8296' : '#ffd9a0',
+        scale: 1,
+      });
+    }
+  }
+
+  drawMenu(g) {
+    const a = clamp(this.titleT / 0.9, 0, 1);
+    g.save();
+    g.globalAlpha = a;
+
+    if (this.menuPage === 'password') {
+      this.drawPassword(g);
+      g.restore();
+      return;
+    }
+    if (this.menuPage === 'stages') {
+      this.drawStageSelect(g);
+      g.restore();
+      return;
+    }
+
+    const rows = this.menuRows();
+    const px = 134;
+    const pw = W - 268;
+    const py = 104;
+    const ph = 128;
+    this.drawMenuWindow(g, px, py, pw, ph);
+    drawText(g, this.menuPage === 'options' ? 'OPTIONS' : 'THE ROAD WAITS', W / 2, py + 10, {
+      align: 'center', color: '#efe6f4', scale: 1, spacing: 3, shadow: '#000000',
+    });
+    if (this.devMode) {
+      drawText(g, 'DEVELOPER MODE', W / 2, py + 22, {
+        align: 'center', color: '#c9a6ff', scale: 1, spacing: 1,
+      });
+    }
+    const top = py + 36;
+    const rowH = 20;
+    for (let i = 0; i < rows.length; i++) {
+      this.drawMenuRow(g, px, pw, top + i * rowH, rowH, rows[i].label, rows[i].value, i === this.menuIndex);
+    }
+    const hint = this.menuNoticeT > 0 && this.menuNotice
+      ? this.menuNotice
+      : 'ARROWS  CHOOSE     E  CHOOSE';
+    drawText(g, hint, W / 2, py + ph - 10, {
+      align: 'center',
+      color: this.menuNoticeT > 0 ? '#ffd9a0' : '#8d869f',
+      scale: 1,
+      spacing: 1,
+    });
+    g.restore();
+  }
+
+  drawPassword(g) {
+    const px = 140;
+    const pw = W - 280;
+    const py = 88;
+    const ph = 154;
+    this.drawMenuWindow(g, px, py, pw, ph);
+    drawText(g, 'DEVELOPER MODE', W / 2, py + 10, {
+      align: 'center', color: '#efe6f4', scale: 1, spacing: 2,
+    });
+    drawText(g, 'ENTER THE CODE', W / 2, py + 24, {
+      align: 'center', color: '#c9a6ff', scale: 1, spacing: 2,
+    });
+
+    const size = 30;
+    const gap = 12;
+    const bx = W / 2 - (size * 3 + gap * 2) / 2;
+    for (let i = 0; i < 3; i++) {
+      const x = bx + i * (size + gap);
+      const y = py + 40;
+      const sel = i === this.devSlot;
+      g.fillStyle = 'rgba(8,6,14,0.9)';
+      g.fillRect(x, y, size, 36);
+      g.fillStyle = sel ? 'rgba(255,217,160,0.85)' : 'rgba(190,170,220,0.3)';
+      g.fillRect(x, y, size, 1);
+      g.fillRect(x, y + 35, size, 1);
+      g.fillRect(x, y, 1, 36);
+      g.fillRect(x + size - 1, y, 1, 36);
+      const digit = this.devDigits[i];
+      if (digit) {
+        drawText(g, digit, x + size / 2, y + 11, {
+          align: 'center', color: '#ffe7b8', scale: 2, spacing: 0,
+        });
+      }
+    }
+
+    if (this.devShake > 0) {
+      g.fillStyle = rgba('#ff6a5a', 0.14 * this.devShake);
+      g.fillRect(0, 0, W, H);
+    }
+    drawText(g, this.devWrong ? 'THAT IS NOT THE CODE' : 'TYPE THE THREE DIGITS', W / 2, py + 92, {
+      align: 'center', color: this.devWrong ? '#ff8a7a' : '#8d869f', scale: 1, spacing: 1,
+    });
+    drawText(g, 'ARROWS  SET     E  ENTER     ESC  BACK', W / 2, py + ph - 10, {
+      align: 'center', color: '#8d869f', scale: 1, spacing: 1,
+    });
+  }
+
+  drawStageSelect(g) {
+    const px = 20;
+    const py = 20;
+    const pw = W - 40;
+    const ph = H - 40;
+    this.drawMenuWindow(g, px, py, pw, ph);
+    drawText(g, 'DEVELOPER MODE', W / 2, py + 8, {
+      align: 'center', color: '#c9a6ff', scale: 1, spacing: 2,
+    });
+    drawText(g, 'EVERY ROAD, OPEN FROM THE START', W / 2, py + 21, {
+      align: 'center', color: '#8d869f', scale: 1, spacing: 1,
+    });
+
+    const list = this.devStages();
+    const cols = 3;
+    const gap = 8;
+    const pad = 12;
+    const cw = Math.floor((pw - pad * 2 - gap * (cols - 1)) / cols);
+    const ch = 40;
+    const top = py + 36;
+    for (let i = 0; i < list.length; i++) {
+      const col = i % cols;
+      const row = Math.floor(i / cols);
+      const x = px + pad + col * (cw + gap);
+      const y = top + row * (ch + 6);
+      const sel = i === this.menuIndex;
+      g.fillStyle = sel ? 'rgba(150,120,190,0.26)' : 'rgba(10,8,16,0.55)';
+      g.fillRect(x, y, cw, ch);
+      g.fillStyle = sel ? 'rgba(255,217,160,0.85)' : 'rgba(190,170,220,0.22)';
+      g.fillRect(x, y, cw, 1);
+      g.fillRect(x, y + ch - 1, cw, 1);
+      g.fillRect(x, y, 1, ch);
+      g.fillRect(x + cw - 1, y, 1, ch);
+      drawText(g, list[i].numeral, x + 6, y + 6, {
+        color: sel ? '#ffd9a0' : '#7d768f', scale: 1, spacing: 1,
+      });
+      drawText(g, list[i].name, x + 6, y + 21, {
+        color: sel ? '#ffffff' : '#b9b2c8', scale: 1, spacing: 1,
+      });
+      if (sel) {
+        g.fillStyle = '#ffd9a0';
+        g.beginPath();
+        g.moveTo(x + cw - 12, y + 7);
+        g.lineTo(x + cw - 12, y + 14);
+        g.lineTo(x + cw - 7, y + 10.5);
+        g.closePath();
+        g.fill();
+      }
+    }
+
+    // the way out of the room
+    const backSel = this.menuIndex === list.length;
+    const bxx = px + pad;
+    const bww = pw - pad * 2;
+    const by = py + ph - 44;
+    g.fillStyle = backSel ? 'rgba(150,120,190,0.26)' : 'rgba(10,8,16,0.55)';
+    g.fillRect(bxx, by, bww, 24);
+    g.fillStyle = backSel ? 'rgba(255,217,160,0.85)' : 'rgba(190,170,220,0.22)';
+    g.fillRect(bxx, by, bww, 1);
+    g.fillRect(bxx, by + 23, bww, 1);
+    drawText(g, 'BACK', bxx + 12, by + 9, {
+      color: backSel ? '#ffffff' : '#b9b2c8', scale: 1, spacing: 1,
+    });
+    drawText(g, 'SHE KEEPS ENDLESS SOULS HERE', W / 2, py + ph - 12, {
+      align: 'center', color: '#6f687f', scale: 1, spacing: 1,
+    });
+  }
+
+  drawClosed(g) {
+    g.fillStyle = '#030207';
+    g.fillRect(0, 0, W, H);
+    drawText(g, 'THE ROAD ENDS HERE', W / 2, H / 2 - 12, {
+      align: 'center', color: '#efe6f4', scale: 2, spacing: 3, shadow: '#000000',
+    });
+    drawText(g, 'CLOSE THIS WINDOW TO LEAVE', W / 2, H / 2 + 12, {
+      align: 'center', color: '#948ca6', scale: 1, spacing: 2,
+    });
+    drawText(g, 'OR PRESS ESC TO WALK AGAIN', W / 2, H / 2 + 26, {
+      align: 'center', color: '#5f5872', scale: 1, spacing: 1,
+    });
   }
 
   drawEnding(g) {

@@ -36,8 +36,30 @@ CONTROLS
   M                     mute / unmute
   R                     restart (while paused)
 
-The pause screen is a menu: RESUME, RESTART THIS ROAD, SOUND, QUIT TO THE
-TITLE. W/S or the arrows choose, E takes a row, ESC steps back out.
+The pause screen is a menu: RESUME, SAVE GAME, RESTART THIS ROAD, SOUND,
+QUIT TO THE MENU. W/S or the arrows choose, E takes a row, ESC steps back
+out.
+
+THE MAIN MENU
+-------------
+The game opens on a menu now, over the title art: START NEW, LOAD, OPTIONS
+and EXIT. W/S or the arrows choose, E takes a row.
+
+- LOAD brings back the road she saved: the stage, the spot she stood on,
+  her souls, memories, wares and breath. It reads EMPTY until a road has
+  been kept.
+- SAVE GAME is in the pause menu. Pause a road, choose SAVE GAME, and that
+  is the road LOAD returns to. There is one slot; saving replaces it.
+- OPTIONS holds SOUND and DEVELOPER MODE. Developer mode asks for a
+  three-digit code: 234. The right code opens STAGE SELECT, a window with
+  every road and THE STONE GARDEN on it. Pick one and it begins at once,
+  with endless souls — the purse never empties and the stall still sells.
+  Choose DEVELOPER MODE again to switch it off.
+- EXIT closes the window. Browsers will not let a page close itself, so
+  here it shows THE ROAD ENDS HERE; ESC walks back in.
+
+The save lives in the browser's localStorage under thelastjourney.save.v1;
+clearing site data clears the saved road.
 
 THE ROADS
 ---------

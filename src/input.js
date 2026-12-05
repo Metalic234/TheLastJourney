@@ -31,12 +31,17 @@ export class Input {
     this.pressedSet = new Set();
     this.anyPress = false;
     this.anyPressAt = 0;
+    // Raw key codes, for the one place a player types rather than walks:
+    // the developer code in the main menu.
+    this.rawPresses = [];
 
     target.addEventListener('keydown', (e) => {
       if (BLOCK.has(e.code)) e.preventDefault();
       const action = MAP[e.code];
       this.anyPress = true;
       this.anyPressAt = performance.now();
+      this.rawPresses.push(e.code);
+      if (this.rawPresses.length > 8) this.rawPresses.shift();
       if (!action) return;
       if (!e.repeat) this.pressedSet.add(action);
       this.downSet.add(action);
@@ -77,6 +82,13 @@ export class Input {
   tapAny() {
     this.anyPress = true;
     this.anyPressAt = performance.now();
+  }
+
+  // Every key pressed since the last frame, then forget them.
+  takeRaw() {
+    const keys = this.rawPresses;
+    this.rawPresses = [];
+    return keys;
   }
 
   down(action) {

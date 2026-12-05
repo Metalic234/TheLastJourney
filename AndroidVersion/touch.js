@@ -250,7 +250,8 @@
         && g.gardenFight.started && !g.gardenFight.cleared);
       fight.classList.toggle('tj-hidden', !(inBattle || gardenFight));
       root.classList.toggle('tj-garden-fight', gardenFight);
-      const stopped = !g || g.mode === 'title' || g.mode === 'ending';
+      const stopped = !g || g.mode === 'menu' || g.mode === 'title'
+        || g.mode === 'ending' || g.mode === 'closed';
       const showRestart = !!(g && !stopped && (g.paused || g.mode === 'ending'));
       restart.classList.toggle('tj-hidden', !showRestart);
       root.classList.toggle('tj-title', stopped);

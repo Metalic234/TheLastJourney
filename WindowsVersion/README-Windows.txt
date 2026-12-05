@@ -1,5 +1,21 @@
-THE LAST JOURNEY — Windows Edition (v2.2.8)
-===========================================
+THE LAST JOURNEY — Windows Edition (v2.2.12)
+============================================
+
+WHAT'S NEW IN v2.2.12
+---------------------
+- THE GAME OPENS ON A MENU. START NEW, LOAD, OPTIONS and EXIT, over the
+  title art. W/S or the arrows choose, E takes a row.
+- SAVE GAME. The pause menu has a slot of its own now: pause a road,
+  choose SAVE GAME, and the journey is kept — the stage, the spot she
+  stood on, her souls, memories, wares and breath. LOAD on the main menu
+  brings it back exactly there. One slot; saving again replaces it.
+- THE DEVELOPER'S ROOM. OPTIONS holds SOUND and DEVELOPER MODE. Developer
+  mode asks for a three-digit code; 234 unlocks STAGE SELECT, a window
+  with all nine roads and THE STONE GARDEN on it. Choose one and it
+  starts at once, with endless souls — the purse never empties. Choose
+  DEVELOPER MODE again to switch it off.
+- EXIT. The last row closes the window, which is what a desktop build can
+  do that a browser cannot.
 
 THE LAST STAGE — THE STONE GARDEN
 ---------------------------------
@@ -308,6 +324,10 @@ CONTROLS
   M                     mute / unmute
   R                     restart (while paused)
 
+The pause screen is a menu: RESUME, SAVE GAME, RESTART THIS ROAD, SOUND,
+QUIT TO THE MENU. The main menu holds START NEW, LOAD, OPTIONS (sound and
+the developer's stage select, code 234) and EXIT.
+
 In THE STONE GARDEN the screen looks down and the same arrows or WASD
 walk her up, down, left and right; there is no jump there, X throws at
 red and yellow together, and walking into the gate once both are down
@@ -316,7 +336,7 @@ ends the game.
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.
 
-What's included: the same game as Android v2.2.11 — all nine roads and
+What's included: the same game as Android v2.2.12 — all nine roads and
 the stone garden that ends them, and their biomes, from the enchanted
 forest and both deserts to the lost
 civilization, the last city, the port, the green cliffs and the Verdant

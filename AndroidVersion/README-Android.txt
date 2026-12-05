@@ -1,5 +1,20 @@
-THE LAST JOURNEY — Android Edition (v2.2.11)
+THE LAST JOURNEY — Android Edition (v2.2.12)
 =============================================
+
+WHAT'S NEW IN v2.2.12
+---------------------
+- THE GAME OPENS ON A MENU. START NEW, LOAD, OPTIONS and EXIT, over the
+  title art. The arrows choose, E takes a row.
+- SAVE GAME. The pause menu has a slot of its own: pause a road, choose
+  SAVE GAME, and the journey is kept — stage, spot, souls, memories,
+  wares and breath. LOAD on the main menu returns there exactly. One
+  slot; saving again replaces it.
+- THE DEVELOPER'S ROOM. OPTIONS holds SOUND and DEVELOPER MODE. Developer
+  mode asks for a three-digit code; 234 unlocks STAGE SELECT, a window
+  with all nine roads and THE STONE GARDEN on it. Pick one with the
+  arrows and E, and it starts at once with endless souls — the purse
+  never empties. Choose DEVELOPER MODE again to switch it off.
+- EXIT closes the app, the same as BACK twice.
 
 THE LAST STAGE — THE STONE GARDEN
 ---------------------------------
@@ -499,7 +514,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.11, versionCode 33, package
+This build: versionName 2.2.12, versionCode 34, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH
@@ -517,7 +532,11 @@ hand:
   Top-right:     ||        pause (the RESTART button appears while paused)
                  note      mute / unmute
 
-- Title screen: tap anywhere to begin.
+- Main menu: < > (or the arrows) choose, E takes a row. LOAD is EMPTY
+  until you have saved; SAVE GAME waits in the pause menu.
+- Developer mode: OPTIONS > DEVELOPER MODE. Jump and the arrows set the
+  three digits, E enters the code (234), then choose a stage with the
+  arrows and E. A plugged-in keyboard types the digits directly.
 - Text notes: tap E to skip typing, tap E again to close.
 - Hardware BACK button = pause. Press BACK twice quickly to exit.
 

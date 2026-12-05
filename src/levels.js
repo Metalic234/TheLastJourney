@@ -529,6 +529,8 @@ const CITY_TEENS = [
 export const TOTAL_MEMORIES = CONFIGS.reduce((n, c) => n + c.memories.length, 0);
 const PLAY = CONFIGS.filter((c) => !c.story);
 export const LEVEL_COUNT = PLAY.length;
+// The roads in order, for menus that need their names before a road is built.
+export const LEVEL_LIST = PLAY.map((c) => ({ numeral: c.numeral, name: c.name }));
 
 function buildGround(width, points, amp, seed) {
   const noise = makeNoise1(seed);
