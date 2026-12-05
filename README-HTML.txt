@@ -54,7 +54,8 @@ Nine roads and then the last stage, in order:
   THE VERDANT WILDS         THE FOREST FAIRY, THE LOVE GODDESS and
                             THE OCEAN RAGE GOD, one after another
   THE STONE GARDEN          the last stage, seen from above: four-way
-                            walking, three keepers behind her, the gate
+                            walking, three keepers behind her, and RED
+                            and YELLOW waiting together at the gate
 
 Every road pays 35 to 80 souls, split across the memories and bots standing
 on it; one pickup in two hundred is a lone hundred instead. Souls never
@@ -64,6 +65,13 @@ THE PEDDLER
 -----------
 A stall stands at the start of every road. A/D or the arrows choose, E buys,
 Esc leaves.
+
+A buy lands hard: the window jumps, the frame flashes gold and a ring comes
+off the row she paid for. What is already hers is impossible to mistake —
+the row keeps its own colour, carries a lit pip and a diamond, and reads
+OWNED (or WHOLE for a ward already filled). The wares she carries also sit
+as coloured pips beside her breath bar, so the road shows what the stall
+sold her.
 
   A WARD OF HER OWN     50 souls  a shield bar that takes the first blow;
                                   it is spent, not mended, and only the
@@ -125,7 +133,15 @@ part for her. The three who followed her here walk behind her in a line —
 the two shadow knights and the brown one who held the last street, who is
 her third protector now.
 
-Walk into THE LAST GATE and the journey ends. There is nothing past it.
+RED AND YELLOW WAIT AT THE GATE. The two who fled the last street are
+standing under it, and neither waits their turn this time: red closes and
+charges while yellow keeps her range and throws, both on their own clocks,
+with a bar each at the top of the screen. X splits her volley between the
+two and the three keepers fire over her shoulder. The gate is
+barred until both bars are empty; her ward still takes the first blow.
+
+With both of them down the bars come off the gate and it opens. Walk into
+THE LAST GATE and the journey ends. There is nothing past it.
 
 FILES
 -----

@@ -67,6 +67,7 @@ int game_test_fball(float *x, float *vx);
 int game_test_wave(float *x, int *dir);
 int game_test_waves(float *x1, int *d1, float *x2, int *d2); /* both crests */
 int game_test_storm(float *x);
+int game_test_td_fight(void);   /* 0 waiting, 1 both up, 2 both down */
 int game_test_arrows(float *xs, float *ys, int cap);
 int game_test_bolts(float *xs, float *ys, float *vxs, float *vys, int *kinds,
                     int cap);

@@ -42,6 +42,27 @@ static float td_kx[3], td_ky[3];
 static int td_kf[3];
 static float td_kanim[3];
 
+/* Red and yellow ran from the last street. They wait at the last gate, and
+ * this time neither waits their turn: red charges while yellow throws. */
+typedef struct {
+  float x, y, hp, max_hp;
+  float cd, windup, dash, vx, vy, flash;
+} TdBoss;
+
+typedef struct {
+  float x, y, vx, vy, life;
+  int kind;   /* 0 yellow bolt, 1 her shard */
+  int live;
+} TdShot;
+
+#define TD_SHOTS 18
+static TdBoss td_boss[2];
+static TdShot td_shot[TD_SHOTS];
+static int td_fight;       /* 0 waiting, 1 both up, 2 both down */
+static float td_invuln, td_hurt_t, td_down_t;
+static float td_shard_cd, td_bolt_cd;
+static int td_shard_turn;
+
 static uint16_t fb[W * H];
 
 /* ---- palette ----------------------------------------------------------- */
@@ -251,6 +272,7 @@ static int shop_sel;
 static int auto_kill;
 static int bots_killed;
 static float shop_t;
+static float shop_flash;   /* a warm frame after she has paid for something */
 static float zap_t, zap_x, zap_cd;
 /* her ward: one blow taken for her, back at the start of every road */
 static int shield_on, shield_hp;
@@ -564,6 +586,7 @@ static void td_collide(float *x, float *y) {
 static void td_enter(void) {
   int i;
   td_on = 1;
+  td_shard_turn = 0;
   td_gate_x = TD_W - 76.0f;
   td_gate_y = 58.0f;
   p.x = 64.0f;
@@ -580,6 +603,21 @@ static void td_enter(void) {
   td_kx[1] = p.x - 26.0f; td_ky[1] = p.y + 50.0f;
   td_kx[2] = p.x + 12.0f; td_ky[2] = p.y + 74.0f;
   for (i = 0; i < 3; i++) { td_kf[i] = 1; td_kanim[i] = 0.0f; }
+  /* A whole breath before the last gate, and the two of them not yet up.
+   * Their health is set once here so a retry starts the duel over. */
+  p.hp = max_hp;
+  td_fight = 0;
+  td_invuln = 0.0f;
+  td_hurt_t = 0.0f;
+  td_down_t = 0.0f;
+  td_shard_cd = 0.4f;
+  td_bolt_cd = 0.9f;
+  for (i = 0; i < 2; i++) {
+    td_boss[i].hp = 0.0f;
+    td_boss[i].max_hp = 40.0f;
+    td_boss[i].flash = 0.0f;
+  }
+  for (i = 0; i < TD_SHOTS; i++) td_shot[i].live = 0;
   clear_weather();
   state = 0;
   state_t = 0;
@@ -587,9 +625,231 @@ static void td_enter(void) {
   keeper_t = 0.0f;
 }
 
+/* ---- the two at the last gate ------------------------------------------ */
+static void td_fight_begin(void) {
+  int i;
+  td_fight = 1;
+  banner = 2.4f;
+  td_boss[0].x = td_gate_x - 66.0f;
+  td_boss[0].y = td_gate_y + 116.0f;
+  td_boss[1].x = td_gate_x + 78.0f;
+  td_boss[1].y = td_gate_y + 100.0f;
+  for (i = 0; i < 2; i++) {
+    td_boss[i].hp = td_boss[i].max_hp;
+    td_boss[i].cd = i ? 1.0f : 1.8f;
+    td_boss[i].windup = 0.0f;
+    td_boss[i].dash = 0.0f;
+    td_boss[i].vx = 0.0f;
+    td_boss[i].vy = 0.0f;
+    td_boss[i].flash = 0.0f;
+  }
+}
+
+/* One blow is one heart. Her ward still takes the first of them. */
+static void td_hurt(void) {
+  if (td_fight == 2 || td_down_t > 0.0f || td_invuln > 0.0f) return;
+  td_invuln = 1.1f;
+  td_hurt_t = 1.0f;
+  if (shield_on && shield_hp > 0) {
+    shield_hp = 0;
+    return;
+  }
+  p.hp -= 1;
+  if (p.hp <= 0) { p.hp = 0; td_down_t = 1.7f; }
+}
+
+static void td_boss_damage(TdBoss *b, float dmg) {
+  b->hp -= dmg;
+  b->flash = 1.0f;
+  if (b->hp > 0.0f) return;
+  b->hp = 0.0f;
+  souls += 25;
+  if (td_boss[0].hp <= 0.0f && td_boss[1].hp <= 0.0f) {
+    td_fight = 2;
+    banner = 2.6f;
+  }
+}
+
+static void td_fire_shard(void) {
+  int i, pick = -1, tries;
+  /* Alternate between them, so neither is left whole while the other falls. */
+  for (tries = 0; tries < 2; tries++) {
+    int want = (td_shard_turn + tries) & 1;
+    if (td_boss[want].hp > 0.0f) { pick = want; break; }
+  }
+  td_shard_turn ^= 1;
+  if (pick < 0) return;
+  for (i = 0; i < TD_SHOTS; i++) {
+    TdShot *s = &td_shot[i];
+    float dx, dy, d, sd;
+    if (s->live) continue;
+    dx = td_boss[pick].x - p.x;
+    dy = (td_boss[pick].y - 14.0f) - (p.y - 12.0f);
+    d = sqrtf(dx * dx + dy * dy);
+    if (d < 1.0f) d = 1.0f;
+    sd = ((i % 3) - 1) * 0.10f;
+    s->x = p.x;
+    s->y = p.y - 12.0f;
+    s->vx = (dx / d) * 250.0f + sd * 200.0f;
+    s->vy = (dy / d) * 250.0f + sd * 120.0f;
+    s->life = 2.0f;
+    s->kind = 1;
+    s->live = 1;
+    return;
+  }
+}
+
+static void td_update_fight(float dt) {
+  int i;
+  float gx = td_gate_x, gy = td_gate_y + 52.0f;
+  if (td_invuln > 0.0f) td_invuln -= dt;
+  if (td_hurt_t > 0.0f) td_hurt_t -= dt * 2.4f;
+
+  for (i = 0; i < 2; i++) {
+    TdBoss *b = &td_boss[i];
+    float dx, dy, d;
+    if (b->hp <= 0.0f) continue;
+    if (b->flash > 0.0f) b->flash -= dt * 4.0f;
+    dx = p.x - b->x;
+    dy = p.y - b->y;
+    d = sqrtf(dx * dx + dy * dy);
+    if (d < 1.0f) d = 1.0f;
+
+    if (i == 0) {
+      /* Red plants her feet, then charges through the spot she picked. */
+      if (b->dash > 0.0f) {
+        b->dash -= dt;
+        b->x = clampf(b->x + b->vx * dt, 12.0f, TD_W - 12.0f);
+        b->y = clampf(b->y + b->vy * dt, 26.0f, TD_H - 10.0f);
+        if (hypotf(p.x - b->x, p.y - b->y) < 18.0f) td_hurt();
+        if (b->dash <= 0.0f) b->cd = 2.2f;
+      } else if (b->windup > 0.0f) {
+        b->windup -= dt;
+        if (b->windup <= 0.0f) {
+          b->vx = dx / d * 230.0f;
+          b->vy = dy / d * 230.0f;
+          b->dash = 0.4f;
+        }
+      } else {
+        b->cd -= dt;
+        if (b->cd <= 0.0f) b->windup = 0.55f;
+      }
+    } else {
+      /* Yellow keeps her range and throws while red is still coming. */
+      if (b->windup > 0.0f) {
+        b->windup -= dt;
+        if (b->windup <= 0.0f) {
+          int k;
+          float aim = atan2f((p.y - 8.0f) - (b->y - 16.0f), p.x - b->x);
+          for (k = -1; k <= 1; k++) {
+            int j;
+            for (j = 0; j < TD_SHOTS; j++) {
+              TdShot *s = &td_shot[j];
+              float a;
+              if (s->live) continue;
+              a = aim + (float)k * 0.15f;
+              s->x = b->x;
+              s->y = b->y - 16.0f;
+              s->vx = cosf(a) * 78.0f;
+              s->vy = sinf(a) * 78.0f;
+              s->life = 4.0f;
+              s->kind = 0;
+              s->live = 1;
+              break;
+            }
+          }
+          b->cd = 2.5f;
+        }
+      } else {
+        b->cd -= dt;
+        if (d < 130.0f) {
+          b->x -= dx / d * 30.0f * dt;
+          b->y -= dy / d * 30.0f * dt;
+        } else if (d > 210.0f) {
+          b->x += dx / d * 26.0f * dt;
+          b->y += dy / d * 26.0f * dt;
+        }
+        b->x = clampf(b->x, 16.0f, TD_W - 16.0f);
+        b->y = clampf(b->y, 26.0f, TD_H - 10.0f);
+        if (b->cd <= 0.0f) b->windup = 0.5f;
+      }
+    }
+  }
+
+  /* Her X fires itself here: four buttons have no room for a fifth, and the
+   * garden is walked, not aimed. The volley alternates between the two. */
+  td_shard_cd -= dt;
+  if (td_shard_cd <= 0.0f) {
+    td_shard_cd = 0.38f;
+    td_fire_shard();
+  }
+  td_bolt_cd -= dt;
+  if (td_bolt_cd <= 0.0f) {
+    int pick = -1;
+    float best = -1.0f;
+    td_bolt_cd = 1.15f;
+    /* the keepers answer the one of them that is still whole */
+    for (i = 0; i < 2; i++) {
+      float frac;
+      if (td_boss[i].hp <= 0.0f) continue;
+      frac = td_boss[i].hp / td_boss[i].max_hp;
+      if (frac > best) { best = frac; pick = i; }
+    }
+    if (pick >= 0) td_boss_damage(&td_boss[pick], 2.4f);
+  }
+
+  for (i = 0; i < TD_SHOTS; i++) {
+    TdShot *s = &td_shot[i];
+    if (!s->live) continue;
+    s->life -= dt;
+    if (s->life <= 0.0f) { s->live = 0; continue; }
+    s->x += s->vx * dt;
+    s->y += s->vy * dt;
+    if (s->kind == 0) {
+      if (hypotf(s->x - p.x, s->y - (p.y - 8.0f)) < 9.0f) {
+        s->live = 0;
+        td_hurt();
+      }
+    } else {
+      int t, found = -1;
+      float best = 1e9f;
+      for (t = 0; t < 2; t++) {
+        float dx, dy, d;
+        if (td_boss[t].hp <= 0.0f) continue;
+        dx = td_boss[t].x - s->x;
+        dy = (td_boss[t].y - 14.0f) - s->y;
+        d = dx * dx + dy * dy;
+        if (d < best) { best = d; found = t; }
+      }
+      if (found >= 0) {
+        float tx = td_boss[found].x, ty = td_boss[found].y - 14.0f;
+        float dx = tx - s->x, dy = ty - s->y;
+        float d = sqrtf(dx * dx + dy * dy);
+        if (d < 1.0f) d = 1.0f;
+        s->vx += (dx / d * 250.0f - s->vx) * clampf(dt * 6.0f, 0.0f, 1.0f);
+        s->vy += (dy / d * 250.0f - s->vy) * clampf(dt * 6.0f, 0.0f, 1.0f);
+        if (d < 10.0f) {
+          td_boss_damage(&td_boss[found], 2.2f);
+          s->live = 0;
+        }
+      }
+    }
+    if (s->x < -20.0f || s->x > TD_W + 20.0f || s->y < -20.0f || s->y > TD_H + 20.0f) s->live = 0;
+  }
+
+  (void)gx; (void)gy;
+}
+
 static void update_topdown(float dt, GameInput in) {
-  float dx = (in.right ? 1.0f : 0.0f) - (in.left ? 1.0f : 0.0f);
-  float dy = (in.action ? 1.0f : 0.0f) - (in.jump ? 1.0f : 0.0f);
+  float dx, dy;
+  if (td_down_t > 0.0f) {
+    /* She is on the ground. The garden takes a breath and starts again. */
+    td_down_t -= dt;
+    if (td_down_t <= 0.0f) td_enter();
+    return;
+  }
+  dx = (in.right ? 1.0f : 0.0f) - (in.left ? 1.0f : 0.0f);
+  dy = (in.action ? 1.0f : 0.0f) - (in.jump ? 1.0f : 0.0f);
   float nx, ny, ddx, ddy, d, want, step;
   int i;
   if (dx != 0.0f && dy != 0.0f) { dx *= 0.70710678f; dy *= 0.70710678f; }
@@ -623,14 +883,24 @@ static void update_topdown(float dt, GameInput in) {
     td_ky[i] = clampf(td_ky[i], 12.0f, TD_H - 6.0f);
   }
 
+  /* The two who ran are between her and the gate. They wake when she comes
+   * near, and both of them act on their own clock from the first frame. */
+  if (td_fight == 0 && hypotf(p.x - td_gate_x, p.y - (td_gate_y + 52.0f)) < 200.0f)
+    td_fight_begin();
+  if (td_fight == 1) td_update_fight(dt);
+
+  /* The gate is barred until both are down. It shoulders her back, not past. */
+  if (td_fight < 2 && p.y < td_gate_y + 98.0f && fabsf(p.x - td_gate_x) < 58.0f)
+    p.y = td_gate_y + 98.0f;
+
   td_camx = clampf(td_camx + (p.x - W * 0.5f - td_camx) * clampf(dt * 4.0f, 0.0f, 1.0f),
                    0.0f, TD_W - W);
   td_camy = clampf(td_camy + (p.y - H * 0.58f - td_camy) * clampf(dt * 4.0f, 0.0f, 1.0f),
                    0.0f, TD_H - H);
 
-  if (hypotf(p.x - td_gate_x, p.y - (td_gate_y + 44.0f)) < 20.0f) {
-    /* She walks into the gate, and the journey is over. The garden stays on
-     * the board behind the ending card. */
+  if (td_fight == 2 && hypotf(p.x - td_gate_x, p.y - (td_gate_y + 44.0f)) < 20.0f) {
+    /* She walks into an open gate, and the journey is over. The garden stays
+     * on the board behind the ending card. */
     state = 3;
     finished = 1;
     state_t = 0.0f;
@@ -1281,6 +1551,7 @@ static void leave_shop(void) {
 }
 
 static void update_shop(int left_pressed, int right_pressed, int jump_pressed, int action_pressed) {
+  int paid = souls;
   if (left_pressed) shop_sel = (shop_sel + SHOP_ROWS - 1) % SHOP_ROWS;
   if (right_pressed) shop_sel = (shop_sel + 1) % SHOP_ROWS;
   if (jump_pressed) { leave_shop(); return; }
@@ -1312,6 +1583,11 @@ static void update_shop(int left_pressed, int right_pressed, int jump_pressed, i
       souls -= SHOP_COST[5];
       p.hp = max_hp;
     }
+  }
+  /* Make the buy land: the window flashes warm and the soul count settles. */
+  if (souls != paid) {
+    shop_flash = 1.0f;
+    shop_t = 0.0f;
   }
 }
 
@@ -1572,6 +1848,57 @@ static void td_draw_girl(void) {
   rect(x + 1, y - 6 + (1 - step), 2, 6 - (1 - step), to565(0x2A2438));
 }
 
+/* Red and yellow, at the last gate. Flat sprites, a shadow, and an aura that
+ * flares when they are gathering their next blow. */
+static void td_draw_boss(int i) {
+  TdBoss *b = &td_boss[i];
+  int x = (int)(b->x - td_camx);
+  int y = (int)(b->y - td_camy);
+  uint16_t body = i == 0 ? to565(0xFF5A6A) : to565(0xFFD166);
+  uint16_t dark = i == 0 ? to565(0x7A2028) : to565(0x8A6A1A);
+  int k;
+  if (b->hp <= 0.0f) return;
+  disc(x, y + 1, 12, to565(0x2A1810));
+  if (b->windup > 0.0f) {
+    /* the mark on the ground before the blow lands */
+    for (k = 0; k < 12; k++) {
+      int a = k * 30;
+      int rx = (int)(cosf(a * 0.01745f) * 24.0f);
+      int ry = (int)(sinf(a * 0.01745f) * 10.0f);
+      px(x + rx, y + ry, body);
+    }
+  }
+  /* the long coat, the shoulders, the pale head and a late crown of hair */
+  rect(x - 6, y - 26, 12, 22, dark);
+  rect(x - 5, y - 26, 10, 20, body);
+  rect(x - 9, y - 27, 4, 8, dark);
+  rect(x + 5, y - 27, 4, 8, dark);
+  disc(x, y - 31, 5, to565(0xE8C0A0));
+  rect(x - 6, y - 35, 12, 4, dark);
+  /* her eye-light, the only bright thing on her */
+  px(x - 2, y - 31, to565(0xFFF0D0));
+  if (b->flash > 0.0f) disc(x, y - 20, 8, to565(0xFFFFFF));
+}
+
+static void td_draw_shots(void) {
+  int i;
+  for (i = 0; i < TD_SHOTS; i++) {
+    TdShot *s = &td_shot[i];
+    int x, y;
+    if (!s->live) continue;
+    x = (int)(s->x - td_camx);
+    y = (int)(s->y - td_camy);
+    if (x < -4 || x > W + 4 || y < -4 || y > H + 4) continue;
+    if (s->kind == 0) {
+      disc(x, y, 2, to565(0xFFD166));
+      px(x, y, to565(0xFFF2C0));
+    } else {
+      px(x, y, to565(0xFFFFFF));
+      px(x + 1, y, to565(0xCFEAFF));
+    }
+  }
+}
+
 /* The garden from above: brown earth, a worn path, green and red bushes, dark
  * stones, and the last gate. Everything stands on the ground it covers and is
  * given a shadow, which is all the false depth the frame needs. */
@@ -1663,26 +1990,62 @@ static void draw_topdown(void) {
     rect(igx - 1, igy - 44, 2, 43, to565(0xFFF0C0));
     for (i = 0; i < 5; i++)
       px(igx - 16 + i * 8, igy - 42 + (i & 1) * 4, to565(0xFFD9A0));
-    text_center("THE LAST GATE", igy - 72, 1, to565(0xF0DCB4));
+    if (td_fight == 1) {
+      /* barred: the gate is shut while red and yellow still stand */
+      for (i = 1; i <= 4; i++)
+        rect(igx - 22 + i * 9, igy - 46, 3, 46, to565(0x241708));
+      rect(igx - 22, igy - 26, 44, 3, to565(0x5F452D));
+    }
+    text_center(td_fight == 2 ? "THE GATE IS OPEN" : "THE LAST GATE", igy - 72, 1,
+                to565(0xF0DCB4));
   }
 
-  /* the four of them, back to front */
+  /* the whole party, back to front: the three keepers, the girl, and - once
+   * they are up - red and yellow, each drawn on the ground it stands on */
   {
-    int order[4] = { 0, 1, 2, 3 };
-    float yy[4];
+    int order[6] = { 0, 1, 2, 3, 4, 5 };
+    float yy[6];
     int a, b;
     yy[0] = td_ky[0]; yy[1] = td_ky[1]; yy[2] = td_ky[2]; yy[3] = p.y;
-    for (a = 0; a < 3; a++) {
-      for (b = a + 1; b < 4; b++) {
+    yy[4] = td_boss[0].hp > 0.0f ? td_boss[0].y : 9999.0f;
+    yy[5] = td_boss[1].hp > 0.0f ? td_boss[1].y : 9999.0f;
+    for (a = 0; a < 5; a++) {
+      for (b = a + 1; b < 6; b++) {
         if (yy[order[b]] < yy[order[a]]) {
           int tmp = order[a]; order[a] = order[b]; order[b] = tmp;
         }
       }
     }
-    for (a = 0; a < 4; a++) {
-      if (order[a] == 3) td_draw_girl();
-      else td_draw_keeper(order[a]);
+    for (a = 0; a < 6; a++) {
+      int idx = order[a];
+      if (idx == 3) td_draw_girl();
+      else if (idx == 4) td_draw_boss(0);
+      else if (idx == 5) td_draw_boss(1);
+      else td_draw_keeper(idx);
     }
+  }
+  td_draw_shots();
+
+  /* her hurt flash, over the whole frame */
+  if (td_hurt_t > 0.0f) {
+    int a = (int)(td_hurt_t * 8.0f);
+    if (a > 6) a = 6;
+    {
+      int yy2, xx;
+      for (yy2 = 0; yy2 < H; yy2++) {
+        uint16_t *row = &fb[yy2 * W];
+        for (xx = 0; xx < W; xx++) {
+          uint16_t c = row[xx];
+          int r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+          r += a; if (r > 31) r = 31;
+          row[xx] = (uint16_t)((r << 11) | (g << 5) | b);
+        }
+      }
+    }
+  }
+  if (td_down_t > 0.0f) {
+    text_center("SHE FALLS", 82, 2, to565(0xF08080));
+    text_center("THE GARDEN BEGINS AGAIN", 104, 1, to565(0xD0B0B0));
   }
 }
 
@@ -2296,6 +2659,21 @@ static void draw_hud(void) {
     px(60, 20, to565(0xFFD9A0));
   }
 
+  /* the garden's two, each with a bar, because both are up at once. The
+   * ending card keeps the garden behind it, not the fight's health bars. */
+  if (td_on && td_fight && state == 0) {
+    int bw = 82;
+    for (i = 0; i < 2; i++) {
+      int bx = 34 + i * (bw + 34);
+      text(i == 0 ? "RED" : "YELLOW", bx, 15, 1,
+           i == 0 ? to565(0xFF8A96) : to565(0xFFE0A0));
+      rect(bx, 22, bw, 4, to565(0x30202A));
+      if (td_boss[i].hp > 0.0f)
+        rect(bx, 22, (int)(bw * td_boss[i].hp / td_boss[i].max_hp), 4,
+             i == 0 ? to565(0xFF5A6A) : to565(0xFFD166));
+    }
+  }
+
   mem_str(buf, souls);
   text(buf, W - 6 - text_w(buf, 1), 5, 1, to565(0xFFD9A0));
   buf[0] = 'M'; buf[1] = 'E'; buf[2] = 'M'; buf[3] = ' ';
@@ -2312,7 +2690,7 @@ static void draw_hud(void) {
 
   if (banner > 0.0f) {
     text_center(td_on ? "THE STONE GARDEN" : STAGES[stage_i].name, 56, 1, to565(0xF0ECDC));
-    text_center(td_on ? "WALK INTO THE GATE" : "COLLECT THE MEMORIES", 66, 1, to565(0x9FB4C4));
+    text_center(td_on ? (td_fight == 1 ? "BOTH OF THEM, AT ONCE" : td_fight == 2 ? "WALK INTO THE GATE" : "THE KEEPERS WALK BEHIND HER") : "COLLECT THE MEMORIES", 66, 1, to565(0x9FB4C4));
     if (stage_i == 0 && banner > 1.2f) {
       text_center("LEFT RIGHT MOVE   X JUMP   C SHARD", H - 22, 1, to565(0xB8C4D0));
       text_center("HOLD C TO RUN - IT SPENDS HER BREATH", H - 12, 1, to565(0x8D869F));
@@ -2321,8 +2699,14 @@ static void draw_hud(void) {
   }
   if (keeper_t > 0.0f) text_center("THE GLADE CHANGES HANDS", 84, 1, to565(0xFFD9A0));
   if (td_on && state == 0) {
-    text_center("ALL FOUR WAYS ARE HERS - JUMP GOES UP, X GOES DOWN", H - 12, 1,
-                to565(0xFFE0A0));
+    if (td_fight == 1)
+      text_center("RED CHARGES - YELLOW THROWS - KEEP MOVING", H - 12, 1,
+                  to565(0xFFE0A0));
+    else if (td_fight == 2)
+      text_center("THE GATE IS OPEN - WALK INTO IT", H - 12, 1, to565(0xA8F0C0));
+    else
+      text_center("ALL FOUR WAYS - X SHARDS FIRE ON THEIR OWN", H - 12, 1,
+                  to565(0xFFE0A0));
   }
 
   if (state == 1) {
@@ -2385,6 +2769,14 @@ static void draw_shop(void) {
   rect(24, H - 9, W - 48, 1, to565(0x8E7FB0));
   rect(24, 8, 1, H - 16, to565(0x8E7FB0));
   rect(W - 25, 8, 1, H - 16, to565(0x8E7FB0));
+  if (shop_flash > 0.0f) {
+    /* a warm frame after a purchase, brightest on the frame it lands */
+    uint16_t fc = shop_flash > 0.5f ? to565(0xFFE0A0) : to565(0xA07A48);
+    rect(26, 10, W - 52, 1, fc);
+    rect(26, H - 11, W - 52, 1, fc);
+    rect(26, 10, 1, H - 20, fc);
+    rect(W - 27, 10, 1, H - 20, fc);
+  }
 
   text_center("THE SOUL PEDDLER", 14, 1, to565(0xF0E8F8));
   mem_str(buf, souls);
@@ -2414,14 +2806,21 @@ static void draw_shop(void) {
     else if (i == 4) owned = auto_kill;
     else owned = (p.hp >= max_hp) ? 2 : 0;
 
-    if (owned == 1) {
-      text(label, 38, y, 1, to565(0x6B6478));
-      text("OWNED", W - 60, y, 1, to565(0x6B6478));
-      continue;
-    }
-    if (owned == 2) {
-      text(label, 38, y, 1, to565(0x6B6478));
-      text(i == 0 ? "WARDED" : "WHOLE", W - 60, y, 1, to565(0x6B6478));
+    if (owned) {
+      uint16_t col = i == 0 ? to565(0x8FD8FF) : i == 1 ? to565(0xFF7A3C)
+                   : i == 2 ? to565(0x9FD8FF) : i == 3 ? to565(0xC9A6FF)
+                   : i == 4 ? to565(0xA9C8FF) : to565(0xFF8A9A);
+      const char *tag = owned == 2 ? (i == 0 ? "WARDED" : "WHOLE") : "OWNED";
+      int tagw = text_w(tag, 1);
+      /* the name keeps its own colour, and a lit pip marks the row hers */
+      rect(31, y, 3, 3, col);
+      text(label, 38, y, 1, col);
+      /* a hand-drawn check, because the font is only letters */
+      px(W - 36 - tagw, y + 2, to565(0xFFD9A0));
+      px(W - 35 - tagw, y + 3, to565(0xFFD9A0));
+      px(W - 34 - tagw, y + 2, to565(0xFFD9A0));
+      px(W - 33 - tagw, y, to565(0xFFD9A0));
+      text(tag, W - 30 - tagw, y, 1, to565(0xFFD9A0));
       continue;
     }
     text(label, 38, y, 1, souls >= SHOP_COST[i] ? to565(0xF6E2C0) : to565(0x8A8296));
@@ -2523,12 +2922,14 @@ void game_update(float dt, GameInput in) {
     }
   } else if (state == 4) {
     shop_t += dt;
+    if (shop_flash > 0.0f) shop_flash -= dt * 2.4f;
     update_shop(left_pressed, right_pressed, jump_pressed, action_pressed);
   } else if (state == 2) {
     state_t -= dt;
     if (state_t <= 0) {
       p.hp = max_hp;   /* a retry is a fresh start, not a slow death */
-      reset_stage(stage_i);
+      if (td_on) td_enter();
+      else reset_stage(stage_i);
     }
   } else if (state == 3) {
     if (action_pressed) { finished = 0; reset_stage(0); }
@@ -2558,6 +2959,7 @@ int game_memories(void) { return mem_taken; }
 int game_total_memories(void) { return mem_n; }
 int game_finished(void) { return finished; }
 int game_topdown(void) { return td_on; }
+int game_test_td_fight(void) { return td_fight; }
 int game_state(void) { return state; }
 int game_purse(void) { return souls; }
 int game_souls(void) { return souls; }

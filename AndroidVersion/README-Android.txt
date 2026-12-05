@@ -13,11 +13,23 @@ THE LAST STAGE — THE STONE GARDEN
 - ALL THREE WALK BEHIND HER. The two shadow knights are joined by the
   brown one who held the last street — he is her third protector now.
   All three trail behind her in a line, whichever way she turns.
-- THE LAST GATE. Walk into it and the journey ends. There is nothing
-  after it.
-- THE PAD GROWS TWO KEYS. In the garden the left pad carries UP and DOWN
-  beside LEFT and RIGHT, so one thumb covers all four ways; JUMP steps
-  aside while the garden is on screen, and RUN still sprints.
+- RED AND YELLOW, BOTH AT ONCE. The two who fled the last street are
+  waiting under the gate, and neither waits their turn: red closes and
+  charges while yellow keeps her range and throws, each on her own clock
+  with a bar at the top of the screen. X splits her volley between them
+  and the three keepers fire too; her ward takes the first blow.
+- THE LAST GATE OPENS. The gate is barred until both bars are empty; then
+  the bars lift, and walking into THE LAST GATE ends the journey.
+- THE HANDS CHANGED SIDES. Steering is the right thumb's on every stage
+  now, and every action key is under the left: USE, the fight column and
+  JUMP over RUN.
+- A STICK IN THE GARDEN. The two walk keys become one round stick there: a
+  fixed base with a knob that follows the thumb, so up, down and both
+  diagonals are one gesture. JUMP hides; RUN and SHARD stay.
+- THE SHOP ANSWERS BACK. A buy jumps the window, flashes the frame gold and
+  throws a ring from the row. Rows she owns keep their own colour and carry
+  a lit pip, a diamond and an OWNED tag; her wares also show as coloured
+  pips beside her breath bar.
 
 THE NEWEST ROAD — THE VERDANT WILDS
 -----------------------------------
@@ -88,18 +100,23 @@ going after them, and all of it is in this build.
   column's brightest band crosses her; the dark dress drawn here never
   needed it.
 
-WHAT'S NEW IN v2.2.11
+WHAT'S NEW IN v2.2.12
 ----------------------
-- THE LEFT HAND ONLY STEERS. Two round, domed arrow keys, LEFT and RIGHT,
-  sit under the thumb; they got bigger, rounder and a brighter lit rim.
-- THE RIGHT HAND DOES EVERYTHING ELSE. JUMP sits directly on top of RUN
-  against the edge of the phone, with the fight keys (C BEAM over X SHARD)
-  inboard of them and E USE in the corner. Hold JUMP for GLIDE, hold RUN to
-  sprint, tap RUN to dash once learned.
-- The whole right column still sizes itself to the screen, so small and
+- THE HANDS CHANGED SIDES. The right thumb only steers now, and every action
+  key sits under the left: JUMP over RUN, the fight keys (C BEAM over X
+  SHARD) inboard of them, E USE at the outer edge. The layout is mirrored
+  on every stage, not only the garden.
+- A STICK IN THE GARDEN. In the top-down stage the two walk keys become a
+  round stick with a moving knob, so all four ways and both diagonals are
+  one gesture under the right thumb. JUMP hides there; RUN and SHARD stay.
+- RED AND YELLOW COME BACK. Both of them stand under the last gate and
+  fight at the same time: red charges, yellow throws, and each has her own
+  bar. X shards and the three keepers bring them down; the gate opens after.
+- THE SHOP ANSWERS BACK. A purchase flashes gold, shakes the window and
+  throws a ring from the row; owned rows keep their colour, a lit pip, a
+  diamond and an OWNED tag, and her wares show beside her breath bar.
+- The whole left column still sizes itself to the screen, so small and
   portrait phones keep every key above a finger's width.
-- IN THE STONE GARDEN the left pad adds UP and DOWN, and JUMP hides, so
-  the four ways of the top-down stage all sit under the left thumb.
 
 WHAT'S NEW IN v2.2.10
 ----------------------
@@ -482,7 +499,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.11, versionCode 28, package
+This build: versionName 2.2.11, versionCode 33, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH
@@ -490,12 +507,13 @@ HOW TO PLAY ON TOUCH
 The game auto-scales to your screen in landscape. The controls are split by
 hand:
 
-  Bottom-left:   <  >      LEFT / RIGHT    walk left and right
-  Bottom-right:  ^  JUMP   hold in mid-air for GLIDE once learned
-                 >> RUN    hold to sprint, tap to dash once learned
+  Bottom-right:  <  >      LEFT / RIGHT    walk left and right
+                 ( )       the garden's stick: drag it any direction
+  Bottom-left:   E  USE    interact / talk / collect / continue / choose
                  C  BEAM   hold for the knights' light (in a fight)
-                 X  SHARD  throw the volley (in a fight)
-                 E  USE    interact / talk / collect / continue / choose
+                 X  SHARD  throw the volley (hold it in the garden fight)
+                 ^  JUMP   hold in mid-air for GLIDE once learned
+                 >> RUN    hold to sprint, tap to dash once learned
   Top-right:     ||        pause (the RESTART button appears while paused)
                  note      mute / unmute
 

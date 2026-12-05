@@ -13,8 +13,18 @@ THE LAST STAGE — THE STONE GARDEN
 - ALL THREE WALK BEHIND HER. The two shadow knights are joined by the
   brown one who held the last street — he is her third protector now.
   All three trail behind her in a line, whichever way she turns.
-- THE LAST GATE. Walk into it and the journey ends. There is nothing
-  after it.
+- RED AND YELLOW, BOTH AT ONCE. The two who fled the last street are
+  waiting under the gate, and neither waits their turn: red closes and
+  charges while yellow keeps her range and throws, each on her own clock
+  and each with a bar at the top of the screen. X shards and the three
+  keepers answer them; her ward takes the first blow.
+- THE LAST GATE OPENS. The gate is barred until both bars are empty. With
+  both of them down the bars lift — walk into it and the journey ends.
+  There is nothing after it.
+- THE SHOP ANSWERS BACK. A buy jumps the window, flashes the frame gold and
+  throws a ring from the row. Rows she owns keep their own colour and carry
+  a lit pip, a diamond and an OWNED tag; the wares she carries also show as
+  coloured pips beside her breath bar.
 
 THE NEWEST ROAD — THE VERDANT WILDS
 -----------------------------------
@@ -299,8 +309,9 @@ CONTROLS
   R                     restart (while paused)
 
 In THE STONE GARDEN the screen looks down and the same arrows or WASD
-walk her up, down, left and right; there is no jump there, and walking
-into the gate ends the game.
+walk her up, down, left and right; there is no jump there, X throws at
+red and yellow together, and walking into the gate once both are down
+ends the game.
 
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.

@@ -32,9 +32,9 @@ CONTROLS
 
   In THE STONE GARDEN, the last stage, the screen turns over and the
   four buttons become four ways to walk: LEFT and RIGHT walk sideways,
-  JUMP walks up and SHARD walks down. There is no jump there. The line
-  under the picture says so, and walking into the last gate ends the
-  run.
+  JUMP walks up and SHARD walks down. There is no jump there. Her X and
+  the three keepers fire on their own at the two bosses, so the buttons
+  stay on the walking; the line under the picture says so.
 
   LEFT + RIGHT       open the menu. It holds RESUME, RESTART THIS ROAD and
                      BEGIN AGAIN, which is what a title screen would do:
@@ -177,6 +177,11 @@ takes a step: souls in, power out.
   REFILL HER HEALTH     10 souls  her hearts fill to the brim again.
                                   Buy it whenever she is hurt.
   LEAVE THE STALL                 walk on
+
+A bought row keeps its own colour, wears a lit pip and a diamond, and reads
+OWNED (or WARDED / WHOLE when the ware is filled). The window's frame
+flashes warm for a moment after the souls are spent, so a purchase is
+impossible to miss on a small screen.
 
 Any two elements mix (fire + ice = hot mist, fire + electric = plasma,
 ice + electric = storm); all three vaporize, with shock and mist at once.
@@ -364,7 +369,15 @@ She is walked all four ways here — LEFT/RIGHT sideways, JUMP up, SHARD
 down — and there is no jump. The stones are solid; the bushes part. The
 three keepers walk behind her in a line: the Forest Fairy, the Love
 Goddess and the brown one who held the last street, who is her third
-protector now. Walk into the gate and the run is over.
+protector now.
+
+RED AND YELLOW ARE WAITING AT THE GATE. The two who fled the last street
+stand under it together, and this time neither waits their turn: red
+closes and charges while yellow keeps her range and throws, both on their
+own clocks, each with a bar at the top of the screen. Her X fires itself,
+alternating between the two, and the three keepers fire with it. The gate is
+barred until both are down; her ward still takes the first blow. Then the
+bars lift, and walking into the gate ends the run.
 
 FILES
 -----

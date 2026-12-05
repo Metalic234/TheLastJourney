@@ -358,6 +358,7 @@ export class Game {
     this.bob = 0;
     this.topdown = null;
     this.gardenKeepers = [];
+    this.gardenFight = null;
 
     this.cam = { x: 0, y: 0 };
     this.player = { x: 0, y: 0, vx: 0, vy: 0, facing: 1, onGround: true, anim: 0, stepT: 0 };
@@ -468,6 +469,7 @@ export class Game {
     this.bossBattle = null;
     this.topdown = null;
     this.gardenKeepers = [];
+    this.gardenFight = null;
     this.note = null;
     this.paused = false;
     this.fade = 1;
@@ -639,6 +641,7 @@ export class Game {
     this.dolphinBridgesDone.clear();
     this.topdown = null;
     this.gardenKeepers = [];
+    this.gardenFight = null;
     this.lookedOut = false;
     this.climbEpilogue = false;
     this.storyMetal = false;
@@ -1181,6 +1184,12 @@ export class Game {
       index: 0,
       t: 0,
       notice: null,
+      // what a purchase does to the window: a gold flash, a shaken frame,
+      // a ring from the row she bought, and the soul count leaning forward
+      flash: 0,
+      shake: 0,
+      burst: null,
+      soulPulse: 0,
     };
     this.shopNear = false;
     this.audio.play('whisper');
@@ -1191,6 +1200,10 @@ export class Game {
     this.shop.open = true;
     this.shop.index = 0;
     this.shop.notice = null;
+    this.shop.flash = 0;
+    this.shop.shake = 0;
+    this.shop.burst = null;
+    this.shop.soulPulse = 0;
     this.audio.play('power');
   }
 
@@ -1420,6 +1433,13 @@ export class Game {
     const s = this.shop;
     if (!s) return;
     s.t += dt;
+    s.flash = Math.max(0, s.flash - dt * 2.6);
+    s.shake = Math.max(0, s.shake - dt * 3.4);
+    s.soulPulse = Math.max(0, s.soulPulse - dt * 2.2);
+    if (s.burst) {
+      s.burst.t += dt;
+      if (s.burst.t > 0.7) s.burst = null;
+    }
     if (s.notice) {
       s.notice.t -= dt;
       if (s.notice.t <= 0) s.notice = null;
@@ -1470,7 +1490,14 @@ export class Game {
     this.bought.set(item.id, owned + 1);
     this.applyUpgrade(item.id);
     this.audio.play('memory');
-    s.notice = { text: item.bought || 'IT IS HERS.', t: 2.2, color: item.color };
+    this.audio.play('power');
+    // Make the buy land: the window jumps, the frame flashes gold, and the
+    // row she paid for throws a ring out from itself.
+    s.flash = 1;
+    s.shake = 0.6;
+    s.soulPulse = 1;
+    s.burst = { t: 0, row: s.index };
+    s.notice = { text: item.bought || 'IT IS HERS.', t: 2.8, color: item.color, big: true };
     const p = this.player;
     for (let i = 0; i < 26; i++) {
       const a = Math.random() * TAU;
@@ -1600,6 +1627,10 @@ export class Game {
     const td = buildTopdownScene();
     this.topdown = td;
 
+    // A whole breath before the last gate: the two of them are waiting, and
+    // the garden is not a road that mends her.
+    this.lifeHP = this.lifeMax;
+
     const p = this.player;
     p.x = td.spawn.x;
     p.y = td.spawn.y;
@@ -1621,6 +1652,35 @@ export class Game {
       { form: 'shadow', phase: 2.4, x: p.x - 28, y: p.y + 54, facing: 1, anim: 0 },
       { form: 'brown', phase: 0, x: p.x + 12, y: p.y + 78, facing: 1, anim: 0 },
     ];
+
+    // Red and yellow ran from the last street. They are waiting at the last
+    // gate, and this time neither of them stands behind the other: both
+    // attack on their own clocks, at the same time, until both are down.
+    this.gardenFight = {
+      started: false,
+      cleared: false,
+      down: 0,
+      banner: 0,
+      hurt: 0,
+      shardCd: 0,
+      keeperCd: 0.8,
+      hero: null,
+      bosses: [
+        {
+          kind: 'red', x: td.gate.x - 20, y: td.gate.y + td.gate.h + 46,
+          home: [td.gate.x - 20, td.gate.y + td.gate.h + 46],
+          hp: 90, maxHp: 90, alive: true, cd: 2.2, windup: 0, dash: 0,
+          vx: 0, vy: 0, flash: 0,
+        },
+        {
+          kind: 'yellow', x: td.gate.x + td.gate.w + 20, y: td.gate.y + td.gate.h + 34,
+          home: [td.gate.x + td.gate.w + 20, td.gate.y + td.gate.h + 34],
+          hp: 90, maxHp: 90, alive: true, cd: 1.3, windup: 0, flash: 0,
+        },
+      ],
+      shots: [],
+      shards: [],
+    };
 
     this.card = { numeral: td.numeral, title: td.name, t: 0, dur: 6.2 };
     this.fade = 1;
@@ -1649,7 +1709,8 @@ export class Game {
   updateTopdown(dt) {
     const td = this.topdown;
     const p = this.player;
-    const canControl = !this.frozen && !this.finale;
+    const canControl = !this.frozen && !this.finale
+      && !(this.gardenFight && this.gardenFight.down > 0);
 
     let dx = 0;
     let dy = 0;
@@ -1704,6 +1765,7 @@ export class Game {
     }
 
     this.updateGardenKeepers(dt);
+    this.updateGardenFightField(dt);
 
     const tx = clamp(p.x - W / 2, 0, Math.max(0, td.w - W));
     const ty = clamp(p.y - H * 0.58, 0, Math.max(0, td.h - H));
@@ -1712,7 +1774,9 @@ export class Game {
 
     const gx = td.gate.x + td.gate.w / 2;
     const gy = td.gate.y + td.gate.h - 4;
-    if (Math.hypot(p.x - gx, p.y - gy) < 26) this.beginGardenEnding();
+    // Only an open gate takes her: it opens when red and yellow are both down.
+    if (this.gardenFight && this.gardenFight.cleared
+      && Math.hypot(p.x - gx, p.y - gy) < 26) this.beginGardenEnding();
   }
 
   updateGardenKeepers(dt) {
@@ -1735,9 +1799,298 @@ export class Game {
     }
   }
 
+  // The last gate is where the two who fled make their stand. She cannot pass
+  // it until they are down; walking into them starts it, not a cutscene.
+  updateGardenFightField(dt) {
+    const td = this.topdown;
+    const gf = this.gardenFight;
+    if (!td || !gf) return;
+    const p = this.player;
+    const gx = td.gate.x + td.gate.w / 2;
+    const gy = td.gate.y + td.gate.h - 4;
+
+    gf.banner = Math.max(0, gf.banner - dt);
+    gf.hurt = Math.max(0, gf.hurt - dt * 2.6);
+    if (!gf.started && Math.hypot(p.x - gx, p.y - gy) < 235) this.startGardenFight();
+    if (gf.started) this.updateGardenFight(dt);
+
+    // The gate is barred while they stand. It shoulders her back, not through.
+    if (!gf.cleared && p.y < td.gate.y + td.gate.h + 30
+      && p.x > td.gate.x - 26 && p.x < td.gate.x + td.gate.w + 26) {
+      p.y = td.gate.y + td.gate.h + 30;
+      p.vy = 0;
+    }
+
+    if (gf.down > 0) {
+      gf.down -= dt;
+      if (gf.down <= 0) this.restartGarden();
+    }
+  }
+
+  startGardenFight() {
+    const gf = this.gardenFight;
+    if (!gf || gf.started) return;
+    gf.started = true;
+    gf.banner = 4.0;
+    gf.hero = this.heroVitals();
+    gf.hero.invuln = 0;
+    this.lifeHP = gf.hero.hp;
+    for (const b of gf.bosses) {
+      b.x = b.home[0];
+      b.y = b.home[1];
+    }
+    this.audio.play('power');
+  }
+
+  updateGardenFight(dt) {
+    const gf = this.gardenFight;
+    const td = this.topdown;
+    const p = this.player;
+    const hero = gf.hero;
+    if (!hero) return;
+    hero.hurt = Math.max(0, hero.hurt - dt * 2.2);
+    hero.invuln = Math.max(0, hero.invuln - dt);
+    if (gf.down > 0) return;
+
+    const alive = gf.bosses.filter((b) => b.alive);
+    for (const b of alive) {
+      b.flash = Math.max(0, b.flash - dt * 4);
+      const dx = p.x - b.x;
+      const dy = p.y - b.y;
+      const dist = Math.max(1, Math.hypot(dx, dy));
+
+      if (b.kind === 'red') {
+        // Red closes, plants her feet, then charges through the spot she chose.
+        if (b.dash > 0) {
+          b.dash -= dt;
+          b.x = clamp(b.x + b.vx * dt, 12, td.w - 12);
+          b.y = clamp(b.y + b.vy * dt, 20, td.h - 12);
+          if (Math.hypot(p.x - b.x, p.y - b.y) < 22) this.hurtGarden(13);
+          if (b.dash <= 0) b.cd = 1.8 + Math.random() * 0.6;
+        } else if (b.windup > 0) {
+          b.windup -= dt;
+          if (b.windup <= 0) {
+            b.vx = (dx / dist) * 250;
+            b.vy = (dy / dist) * 250;
+            b.dash = 0.42;
+            this.audio.play('blast');
+          }
+        } else {
+          b.cd -= dt;
+          if (b.cd <= 0) b.windup = 0.55;
+        }
+      } else {
+        // Yellow keeps her distance and throws while red is still coming.
+        const want = 170;
+        if (b.windup > 0) {
+          b.windup -= dt;
+          if (b.windup <= 0) {
+            const aim = Math.atan2((p.y - 12) - (b.y - 20), p.x - b.x);
+            for (let i = -1; i <= 1; i++) {
+              const a = aim + i * 0.14;
+              gf.shots.push({
+                x: b.x, y: b.y - 20,
+                vx: Math.cos(a) * 138, vy: Math.sin(a) * 138,
+                life: 0,
+              });
+            }
+            b.cd = 1.6 + Math.random() * 0.5;
+            this.audio.play('elecCast');
+          }
+        } else {
+          b.cd -= dt;
+          const away = dist < want - 24;
+          const closer = dist > want + 40;
+          if (away || closer) {
+            const dir = away ? -1 : 1;
+            b.x += (dx / dist) * 36 * dir * dt;
+            b.y += (dy / dist) * 36 * dir * dt;
+            b.x = clamp(b.x, 18, td.w - 18);
+            b.y = clamp(b.y, 24, td.h - 12);
+          }
+          if (b.cd <= 0) b.windup = 0.5;
+        }
+      }
+    }
+
+    // Her X, thrown at whichever of them is nearer.
+    gf.shardCd = Math.max(0, gf.shardCd - dt);
+    const aimAt = alive.slice().sort((a, b) =>
+      Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0];
+    if (aimAt && this.input.down('shard') && gf.shardCd <= 0) {
+      gf.shardCd = 0.24;
+      for (let i = -1; i <= 1; i++) {
+        // The volley is split between the two of them: one cannot be left
+        // untouched while the other is worn down.
+        const t = alive[(i + 3) % alive.length] || aimAt;
+        const sx = p.x + 6;
+        const sy = p.y - 16;
+        const sdx = t.x - sx;
+        const sdy = (t.y - 16) - sy;
+        const a = Math.atan2(sdy, sdx) + i * 0.06;
+        gf.shards.push({
+          x: sx, y: sy,
+          vx: Math.cos(a) * 252, vy: Math.sin(a) * 252,
+          life: 0, target: t,
+        });
+      }
+      this.audio.play(this.shardSound());
+    }
+    const flying = [];
+    for (const s of gf.shards) {
+      s.life += dt;
+      const t = s.target;
+      if (s.life > 2.2 || !t || !t.alive) continue;
+      const tx = t.x;
+      const ty = t.y - 16;
+      const sdx = tx - s.x;
+      const sdy = ty - s.y;
+      const d = Math.max(1, Math.hypot(sdx, sdy));
+      s.vx = lerp(s.vx, (sdx / d) * 280, Math.min(1, dt * 5));
+      s.vy = lerp(s.vy, (sdy / d) * 280, Math.min(1, dt * 5));
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (Math.hypot(tx - s.x, ty - s.y) < 13) {
+        this.damageGardenBoss(t, 2.4);
+        continue;
+      }
+      flying.push(s);
+    }
+    gf.shards = flying;
+
+    // Her three keepers fire over her shoulder, all at the same target.
+    gf.keeperCd -= dt;
+    if (gf.keeperCd <= 0) {
+      gf.keeperCd = 1.35;
+      // The keepers fire at whichever of them is still whole, so the pair
+      // goes down together instead of one at a time.
+      const healthiest = alive.slice().sort((a, b) =>
+        b.hp / b.maxHp - a.hp / a.maxHp)[0];
+      const shotAt = healthiest || aimAt;
+      if (shotAt && shotAt.alive) {
+        for (const k of this.gardenKeepers) {
+          for (let i = 0; i < 7; i++) {
+            const u = i / 6;
+            this.spawn({
+              type: 'spark',
+              x: lerp(k.x, shotAt.x, u),
+              y: lerp(k.y - 14, shotAt.y - 16, u) + Math.sin(u * Math.PI) * 4,
+              vx: 0, vy: 0, size: 1,
+              color: i % 2 ? '#dfe9ff' : k.form === 'brown' ? '#e0b080' : '#9fc4ff',
+              max: 0.22, drag: 0.9,
+            });
+          }
+        }
+        this.damageGardenBoss(shotAt, 2.2);
+        this.audio.play('whisper');
+      }
+    }
+
+    // What yellow throws, and what it costs to stand in it.
+    const shots = [];
+    for (const s of gf.shots) {
+      s.life += dt;
+      s.x += s.vx * dt;
+      s.y += s.vy * dt;
+      if (s.life > 3.4) continue;
+      if (Math.hypot(s.x - p.x, s.y - (p.y - 8)) < 12) {
+        this.hurtGarden(9);
+        continue;
+      }
+      shots.push(s);
+    }
+    gf.shots = shots;
+  }
+
+  hurtGarden(amount) {
+    const gf = this.gardenFight;
+    if (!gf || !gf.hero || gf.down > 0 || gf.cleared) return;
+    const hero = gf.hero;
+    if (hero.invuln > 0) return;
+    const p = this.player;
+    if (this.shieldHP > 0) {
+      // The ward takes the first blow here too, then it is gone.
+      this.shieldHP = 0;
+      hero.invuln = 1.0;
+      this.audio.play('hurt');
+      for (let i = 0; i < 14; i++) {
+        const a = Math.random() * TAU;
+        const sp = 16 + Math.random() * 40;
+        this.spawn({
+          type: 'spark', x: p.x, y: p.y - 12,
+          vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 8,
+          size: 1, color: i % 2 ? '#8fd8ff' : '#ffffff',
+          max: 0.45, grav: 30, drag: 0.95,
+        });
+      }
+      return;
+    }
+    hero.hp = Math.max(0, hero.hp - amount);
+    this.lifeHP = hero.hp;
+    hero.hurt = 1;
+    hero.invuln = 0.85;
+    gf.hurt = 1;
+    this.audio.play('hurt');
+    for (let i = 0; i < 16; i++) {
+      const a = Math.random() * TAU;
+      const sp = 18 + Math.random() * 52;
+      this.spawn({
+        type: 'spark', x: p.x, y: p.y - 12,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 10,
+        size: 1, color: i % 2 ? '#ff8a7a' : '#ffffff',
+        max: 0.5, grav: 40, drag: 0.95,
+      });
+    }
+    if (hero.hp <= 0) {
+      gf.down = 1.7;
+      this.audio.play('whisper');
+    }
+  }
+
+  damageGardenBoss(boss, amount) {
+    const gf = this.gardenFight;
+    if (!gf || !boss.alive) return;
+    boss.hp = Math.max(0, boss.hp - amount);
+    boss.flash = 1;
+    const color = boss.kind === 'red' ? '#ff5a6a' : '#ffd166';
+    for (let i = 0; i < 7; i++) {
+      const a = Math.random() * TAU;
+      const sp = 18 + Math.random() * 48;
+      this.spawn({
+        type: 'spark', x: boss.x, y: boss.y - 18,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 8,
+        size: 1, color: i % 3 ? '#ffffff' : color,
+        max: 0.34, grav: 28, drag: 0.94,
+      });
+    }
+    if (boss.hp > 0) return;
+    boss.alive = false;
+    this.audio.play('whisper');
+    this.addSouls(25, boss.x, boss.y - 8);
+    for (let i = 0; i < 34; i++) {
+      const a = Math.random() * TAU;
+      const sp = 22 + Math.random() * 80;
+      this.spawn({
+        type: 'spark', x: boss.x, y: boss.y - 18,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 12,
+        size: 1 + (i % 6 === 0 ? 1 : 0),
+        color: i % 2 ? color : '#ffffff',
+        max: 0.7 + Math.random() * 0.6, grav: 26, drag: 0.95,
+      });
+    }
+    if (gf.bosses.every((b) => !b.alive)) {
+      gf.cleared = true;
+      gf.banner = 4.2;
+      gf.shots.length = 0;
+      gf.shards.length = 0;
+      this.audio.play('power');
+    }
+  }
+
   beginGardenEnding() {
     this.topdown = null;
     this.gardenKeepers = [];
+    this.gardenFight = null;
     this.beginStoryEnding();
   }
 
@@ -4366,6 +4719,7 @@ export class Game {
       continued: false,
       lines: [
         'THE LAST GATE OPENS ONTO WARM, QUIET AIR.',
+        'RED AND YELLOW ARE DOWN. THE ROAD BEHIND THEM IS FINISHED.',
         'THE FAIRY, THE LADY AND THE BROWN ONE WALK BEHIND HER.',
         'THREE KEEPERS, THREE SHADOWS — AND NONE OF THEM ALONE.',
         'THE LAST JOURNEY ENDS HERE.',
@@ -7006,6 +7360,21 @@ export class Game {
       drawText(g, pw.name, px + 6, y + 11, { color: pw.color, scale: 1 });
       px += textWidth(pw.name, 1, 1) + 17;
     }
+    // the peddler's wares she already carries, in their own colours
+    let wx = x + 54;
+    for (const item of SHOP_ITEMS) {
+      if (item.id === 'heal') continue;
+      const have = this.upgradeCount(item.id);
+      if (have <= 0) continue;
+      g.fillStyle = item.color;
+      g.fillRect(wx, y + 23, 4, 4);
+      if (have > 1) {
+        drawText(g, `x${have}`, wx + 5, y + 22, { color: item.color, scale: 1 });
+        wx += 17;
+      } else {
+        wx += 8;
+      }
+    }
     // her breath: running spends it, standing still gives it back
     const sfrac = clamp(this.stamina / this.staminaMax, 0, 1);
     g.fillStyle = 'rgba(6,8,14,0.7)';
@@ -7179,6 +7548,12 @@ export class Game {
     for (const s of td.stones) {
       if (seen(s.x, s.y, 24)) items.push({ y: s.y, draw: () => this.drawGardenStone(g, s, cx, cy) });
     }
+    const gf = this.gardenFight;
+    if (gf && gf.started) {
+      for (const b of gf.bosses) {
+        if (b.alive) items.push({ y: b.y, draw: () => this.drawGardenBoss(g, b, cx, cy) });
+      }
+    }
     items.push({ y: td.gate.y + td.gate.h, draw: () => this.drawGardenGate(g, td, cx, cy) });
     for (const k of this.gardenKeepers) {
       items.push({ y: k.y, draw: () => this.drawGardenKeeper(g, k, cx, cy) });
@@ -7186,12 +7561,136 @@ export class Game {
     items.push({ y: this.player.y, draw: () => this.drawGardenGirl(g, cx, cy) });
     items.sort((a, b) => a.y - b.y);
     for (const it of items) it.draw();
+    if (gf && gf.started) {
+      this.drawGardenShots(g, cx, cy);
+      this.drawGardenFightUI(g);
+    }
 
     if (this.card) {
-      drawText(g, 'ARROWS OR WASD WALK   SHIFT RUN', W / 2, H - 14, {
+      drawText(g, 'WASD OR ARROWS WALK   X SHARDS   SHIFT RUN', W / 2, H - 14, {
         align: 'center', color: 'rgba(238,226,200,0.62)', scale: 1, shadow: '#000000',
       });
     }
+  }
+
+  drawGardenBoss(g, b, cx, cy) {
+    const x = Math.round(b.x - cx);
+    const y = Math.round(b.y - cy);
+    const red = b.kind === 'red';
+    const color = red ? '#ff5a6a' : '#ffd166';
+    g.save();
+    g.translate(x, y + 1);
+    g.scale(1, 0.4);
+    disc(g, 0, 0, 15, 'rgba(18,10,6,0.45)');
+    g.restore();
+    if (b.windup > 0) {
+      // the mark they are about to put on the ground
+      const pulse = 0.4 + Math.sin(this.time * 18) * 0.18;
+      g.save();
+      g.translate(x, y + 1);
+      g.scale(1, 0.42);
+      g.strokeStyle = rgba(color, 0.4 + pulse * 0.4);
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(0, 0, 30, 0, TAU);
+      g.stroke();
+      g.restore();
+    }
+    g.save();
+    g.globalAlpha = b.flash > 0 ? 0.86 : 1;
+    drawTeen(g, x, y, this.time, {
+      color,
+      style: red ? 'girl' : 'coat',
+      scale: red ? 1.12 : 1.2,
+      flare: (red ? 0.95 : 1.05) + (1 - b.hp / b.maxHp) * 0.5,
+      facing: red ? 1 : -1,
+    });
+    if (b.flash > 0) {
+      g.globalCompositeOperation = 'lighter';
+      glow(g, x, y - 26, 22, '#ffffff', 0.4 * b.flash);
+    }
+    g.restore();
+  }
+
+  drawGardenShots(g, cx, cy) {
+    const gf = this.gardenFight;
+    if (!gf) return;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const s of gf.shots) {
+      const x = s.x - cx;
+      const y = s.y - cy;
+      glow(g, x, y, 10, '#ffd166', 0.45);
+      g.fillStyle = '#fff2c0';
+      g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+    }
+    for (const s of gf.shards) {
+      const x = s.x - cx;
+      const y = s.y - cy;
+      glow(g, x, y, 7, '#cfeaff', 0.4);
+      g.fillStyle = '#ffffff';
+      g.fillRect(Math.round(x), Math.round(y), 2, 2);
+    }
+    g.restore();
+  }
+
+  // Two bars, because two of them are on the ground at once.
+  drawGardenFightUI(g) {
+    const gf = this.gardenFight;
+    if (!gf || !gf.hero) return;
+    g.save();
+    g.fillStyle = 'rgba(18,10,6,0.55)';
+    g.fillRect(W / 2 - 128, 4, 256, 27);
+    for (let i = 0; i < 2; i++) {
+      const b = gf.bosses[i];
+      const x = W / 2 - 120 + i * 128;
+      const color = b.kind === 'red' ? '#ff5a6a' : '#ffd166';
+      drawText(g, b.kind === 'red' ? 'RED' : 'YELLOW', x, 8, {
+        color: b.alive ? color : '#6b6478', scale: 1, spacing: 1,
+      });
+      g.fillStyle = 'rgba(120,100,90,0.3)';
+      g.fillRect(x + 38, 8, 76, 4);
+      if (b.alive) {
+        g.fillStyle = color;
+        g.fillRect(x + 38, 8, Math.max(0, 76 * b.hp / b.maxHp), 4);
+      }
+      g.fillStyle = 'rgba(255,240,210,0.18)';
+      g.fillRect(x + 38, 8, 76, 1);
+    }
+    const frac = clamp(gf.hero.hp / gf.hero.max, 0, 1);
+    drawText(g, 'HER', W / 2 - 120, 15, { color: '#e8dcc8', scale: 1 });
+    g.fillStyle = 'rgba(6,4,2,0.7)';
+    g.fillRect(W / 2 - 92, 15, 88, 5);
+    g.fillStyle = healthColor(frac);
+    g.fillRect(W / 2 - 91, 16, Math.max(0, Math.round(86 * frac)), 3);
+    if (gf.hero.hurt > 0.02) {
+      g.fillStyle = `rgba(255,255,255,${0.5 * gf.hero.hurt})`;
+      g.fillRect(W / 2 - 91, 16, 86, 3);
+    }
+    if (gf.hurt > 0.01) {
+      g.fillStyle = `rgba(255,48,32,${gf.hurt * 0.16})`;
+      g.fillRect(0, 0, W, H);
+    }
+    if (gf.down > 0) {
+      drawText(g, 'SHE FALLS', W / 2, H / 2 - 18, {
+        align: 'center', color: '#f08080', scale: 2, spacing: 2, shadow: '#000000',
+      });
+      drawText(g, 'THE GARDEN BEGINS AGAIN', W / 2, H / 2 + 6, {
+        align: 'center', color: '#d0b0b0', scale: 1, spacing: 1, shadow: '#000000',
+      });
+    } else if (gf.banner > 0) {
+      const a = Math.min(1, gf.banner * 1.2);
+      drawText(g, gf.cleared ? 'THE LAST GATE IS OPEN' : 'RED AND YELLOW, BOTH AT ONCE', W / 2, 44, {
+        align: 'center', color: rgba(gf.cleared ? '#a8f0c0' : '#ffd9a0', a),
+        scale: 1, spacing: 2, shadow: '#000000',
+      });
+      if (!gf.cleared) {
+        drawText(g, 'X SHARDS   KEEP MOVING   THE KEEPERS FIRE WITH HER', W / 2, 56, {
+          align: 'center', color: rgba('#e8dcc8', a * 0.8), scale: 1, spacing: 1, shadow: '#000000',
+        });
+      }
+    }
+    g.restore();
   }
 
   drawGardenBush(g, b, cx, cy) {
@@ -7260,8 +7759,18 @@ export class Game {
     g.fillRect(gx - 4, gy - h - 13, w + 8, 15);
     g.fillStyle = '#5f452d';
     g.fillRect(gx - 2, gy - h - 11, w + 4, 6);
+    const gf = this.gardenFight;
+    if (gf && gf.started && !gf.cleared) {
+      // barred: the gate is shut while red and yellow still stand
+      g.fillStyle = '#241708';
+      for (let i = 1; i <= 4; i++) {
+        g.fillRect(gx + (w * i) / 5 - 2, gy - h + 4, 4, h - 4);
+      }
+      g.fillStyle = '#5f452d';
+      g.fillRect(gx + 15, gy - h * 0.5, w - 30, 4);
+    }
     // the seam of light in the doorway, breathing
-    const pulse = 0.6 + Math.sin(this.time * 2.2) * 0.2;
+    const pulse = 0.6 + Math.sin(this.time * 2.2) * 0.2 + (gf && gf.cleared ? 0.4 : 0);
     g.save();
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = rgba('#ffd9a0', 0.14 + pulse * 0.12);

@@ -1,7 +1,7 @@
 /* On-screen touch controls for The Last Journey (Android WebView build).
  *
- * Left thumb: two round keys, LEFT and RIGHT. Nothing else.
- * Right thumb: JUMP over RUN against the edge of the phone, the fight keys
+ * Right thumb: two round keys, LEFT and RIGHT (a stick in the garden).
+ * Left thumb: JUMP over RUN against the edge of the phone, the fight keys
  * (C BEAM over X SHARD) inboard of them, E USE in the quiet corner.
  *
  * Sizes come from the viewport with a floor at finger size, so a 640x320 phone
@@ -85,14 +85,14 @@
   display: none !important;
 }
 
-/* ---------------------------------------------------------------- left thumb */
+/* --------------------------------------------------------------- right thumb */
 
 /* Just the two ways she can go: round, domed keys under the thumb. */
 .tj-pad {
   position: absolute;
-  left: 12px; /* fallback for WebViews without env() */
+  right: 12px; /* fallback for WebViews without env() */
   bottom: 14px;
-  left: calc(var(--tj-edge) + env(safe-area-inset-left, 0px));
+  right: calc(var(--tj-edge) + env(safe-area-inset-right, 0px));
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: flex-end;
@@ -147,13 +147,13 @@
     inset 0 3px 9px rgba(0, 0, 0, 0.55);
 }
 
-/* --------------------------------------------------------------- right thumb */
+/* ---------------------------------------------------------------- left thumb */
 
 .tj-acts {
   position: absolute;
-  right: 12px; /* fallback for WebViews without env() */
+  left: 12px; /* fallback for WebViews without env() */
   bottom: 14px;
-  right: calc(var(--tj-edge) + env(safe-area-inset-right, 0px));
+  left: calc(var(--tj-edge) + env(safe-area-inset-left, 0px));
   bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   display: flex;
   align-items: flex-end;
@@ -341,27 +341,98 @@
 
 /* ------------------------------------------------------------- the garden */
 /* The last stage looks down on the world and is walked four ways, so the
-   left pad grows an UP and a DOWN key. They are not on any road: there UP is
-   a jump and DOWN does not exist. JUMP would only repeat UP in the garden,
-   so it steps aside while the garden is on screen. */
+   right thumb gets a stick instead of two keys: a fixed base and a knob that
+   travels under the thumb. Diagonals are one gesture. JUMP would only repeat
+   a direction, so it steps aside while the garden is on screen. */
 .tj-up,
-.tj-down {
+.tj-down,
+.tj-stick {
   display: none;
 }
 
-.tj-topdown .tj-up,
-.tj-topdown .tj-down {
-  display: flex;
+.tj-topdown .tj-walk {
+  display: none;
 }
 
-.tj-topdown .tj-up,
-.tj-topdown .tj-down,
-.tj-topdown .tj-left,
-.tj-topdown .tj-right {
-  width: calc(var(--tj-walk) * 0.84);
-  height: calc(var(--tj-walk) * 0.84);
+.tj-topdown .tj-stick {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tj-stick-base {
+  position: relative;
+  width: clamp(110px, 17vw, 146px);
+  height: clamp(110px, 17vw, 146px);
+  border-radius: 50%;
+  pointer-events: auto;
+  touch-action: none;
+  background:
+    radial-gradient(circle at 50% 40%, rgba(150, 180, 230, 0.17), rgba(10, 14, 26, 0.55) 72%),
+    rgba(8, 10, 20, 0.52);
+  border: 2px solid rgba(180, 208, 242, 0.34);
+  box-shadow:
+    0 6px 16px rgba(0, 0, 0, 0.42),
+    inset 0 0 22px rgba(0, 0, 0, 0.6);
+}
+
+/* faint cross, so the middle of the base is never a guess */
+.tj-stick-base::before,
+.tj-stick-base::after {
+  content: "";
+  position: absolute;
+  background: rgba(190, 214, 244, 0.14);
+  pointer-events: none;
+}
+
+.tj-stick-base::before {
+  left: 14%;
+  right: 14%;
+  top: 50%;
+  height: 1px;
+}
+
+.tj-stick-base::after {
+  top: 14%;
+  bottom: 14%;
+  left: 50%;
+  width: 1px;
+}
+
+.tj-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46%;
+  height: 46%;
+  margin: -23% 0 0 -23%;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 40% 32%, rgba(228, 246, 255, 0.62), rgba(38, 56, 86, 0.92) 72%),
+    rgba(12, 18, 32, 0.9);
+  border: 2px solid rgba(200, 232, 255, 0.55);
+  box-shadow:
+    0 4px 10px rgba(0, 0, 0, 0.5),
+    inset 0 2px 0 rgba(255, 255, 255, 0.28);
+  transition: transform 60ms linear;
+}
+
+.tj-stick-base.active .tj-stick-knob {
+  transition: none;
+  filter: brightness(1.35);
+  box-shadow:
+    0 0 18px rgba(150, 210, 255, 0.55),
+    inset 0 2px 0 rgba(255, 255, 255, 0.3);
 }
 
 .tj-topdown .tj-jump {
+  display: none;
+}
+
+/* In the garden fight only RUN and SHARD do anything: BEAM has no beam on the
+   garden plane, and USE has nothing to remember or buy there. */
+.tj-garden-fight .tj-laser,
+.tj-garden-fight .tj-use {
   display: none;
 }
