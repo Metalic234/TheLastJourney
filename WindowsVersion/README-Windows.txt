@@ -1,5 +1,12 @@
-THE LAST JOURNEY — Windows Edition (v2.2.12)
+THE LAST JOURNEY — Windows Edition (v2.2.13)
 ============================================
+
+WHAT'S NEW IN v2.2.13
+----------------------
+- LOADING KEEPS THE ROAD. A saved road no longer hands back its dead or
+  mends its keeper: fallen foes stay fallen, a boss keeps the wounds it
+  had already taken, and the last gate stays as it was. The purse is not
+  refilled, so no foe can be killed twice for the souls it already paid.
 
 WHAT'S NEW IN v2.2.12
 ---------------------
@@ -7,8 +14,10 @@ WHAT'S NEW IN v2.2.12
   title art. W/S or the arrows choose, E takes a row.
 - SAVE GAME. The pause menu has a slot of its own now: pause a road,
   choose SAVE GAME, and the journey is kept — the stage, the spot she
-  stood on, her souls, memories, wares and breath. LOAD on the main menu
-  brings it back exactly there. One slot; saving again replaces it.
+  stood on, her souls, memories, wares and breath, and the road itself:
+  the fallen stay fallen, a hurt keeper keeps its wounds, and the purse
+  is not refilled. LOAD on the main menu brings it back exactly there.
+  One slot; saving again replaces it.
 - THE DEVELOPER'S ROOM. OPTIONS holds SOUND and DEVELOPER MODE. Developer
   mode asks for a three-digit code; 234 unlocks STAGE SELECT, a window
   with all nine roads and THE STONE GARDEN on it. Choose one and it
@@ -336,7 +345,7 @@ ends the game.
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.
 
-What's included: the same game as Android v2.2.12 — all nine roads and
+What's included: the same game as Android v2.2.13 — all nine roads and
 the stone garden that ends them, and their biomes, from the enchanted
 forest and both deserts to the lost
 civilization, the last city, the port, the green cliffs and the Verdant

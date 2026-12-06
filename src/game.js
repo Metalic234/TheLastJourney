@@ -950,6 +950,213 @@ export class Game {
     return null;
   }
 
+  // The road's living things, kept where they stand: what is already down
+  // stays down, and what she has already hurt does not come back whole. A
+  // glade's keeper is stored by its place in the queue, so a road that holds
+  // three of them resumes on the one she was fighting rather than on the first.
+  wildsSave() {
+    const c = this.combat;
+    if (!c) return null;
+    const pack = (foes) => foes.map((foe) => ({
+      alive: !!foe.alive,
+      hp: Math.max(0, foe.hp),
+    }));
+    const b = c.boss;
+    return {
+      dogs: pack(c.dogs),
+      spiders: pack(c.spiders),
+      crabs: pack(c.crabs),
+      rats: pack(c.rats),
+      elves: pack(c.elves),
+      boss: b ? {
+        index: Math.max(0, (c.bossTotal || 1) - 1 - (c.bossQueue ? c.bossQueue.length : 0)),
+        hp: Math.max(0, b.hp),
+        alive: !!b.alive,
+        active: !!b.active,
+        started: !!c.bossStarted,
+        defeated: !!c.bossDefeated,
+      } : null,
+    };
+  }
+
+  restoreWilds(data) {
+    const c = this.combat;
+    if (!c || !data) return;
+    const unpack = (foes, saved) => {
+      if (!Array.isArray(saved)) return;
+      for (let i = 0; i < foes.length && i < saved.length; i++) {
+        const s = saved[i];
+        const foe = foes[i];
+        if (!s || !foe) continue;
+        foe.alive = !!s.alive;
+        if (typeof s.hp === 'number') foe.hp = clamp(s.hp, 0, foe.maxHp);
+      }
+    };
+    unpack(c.dogs, data.dogs);
+    unpack(c.spiders, data.spiders);
+    unpack(c.crabs, data.crabs);
+    unpack(c.rats, data.rats);
+    unpack(c.elves, data.elves);
+
+    const saved = data.boss;
+    if (!saved) return;
+    const L = this.level;
+    const queue = L.bosses && L.bosses.length ? L.bosses : (L.boss ? [L.boss] : []);
+    if (!queue.length) return;
+    const index = clamp(Math.round(saved.index) || 0, 0, queue.length - 1);
+    const current = Math.max(0, (c.bossTotal || 1) - 1 - (c.bossQueue ? c.bossQueue.length : 0));
+    // Only rebuild the queue when the save came from a later keeper; a fight
+    // that had not begun yet keeps the boss the level just made.
+    if (index !== current || !c.boss) {
+      c.bossQueue = queue.slice(index + 1);
+      c.bossTotal = queue.length;
+      c.boss = this.makeBoss(queue[index]);
+    }
+    const b = c.boss;
+    if (!b) return;
+    c.bossStarted = !!saved.started;
+    c.bossDefeated = !!saved.defeated;
+    if (c.bossDefeated) {
+      // The way on stays open: a keeper already put down is not raised again.
+      b.alive = false;
+      b.active = false;
+      b.hp = 0;
+      return;
+    }
+    if (typeof saved.hp === 'number') b.hp = clamp(saved.hp, 0, b.maxHp);
+    b.alive = !!saved.alive;
+    b.active = b.alive && !!saved.active;
+    if (b.active) {
+      // She lands back in the arena with a breath before the next blow.
+      b.intro = Math.max(b.intro || 0, 0.5);
+      b.attackCd = Math.max(b.attackCd || 0, 1.1);
+      b.spellCd = Math.max(b.spellCd || 0, 1.1);
+    }
+  }
+
+  // The last gate, kept as it stands: red and yellow keep the breath she had
+  // already taken from them, and a gate that opened stays open.
+  gardenSave() {
+    const gf = this.gardenFight;
+    if (!this.topdown || !gf) return null;
+    return {
+      started: !!gf.started,
+      cleared: !!gf.cleared,
+      bosses: gf.bosses.map((b) => ({ alive: !!b.alive, hp: Math.max(0, b.hp) })),
+    };
+  }
+
+  restoreGarden(data) {
+    const gf = this.gardenFight;
+    if (!gf || !data) return;
+    gf.started = !!data.started;
+    gf.cleared = !!data.cleared;
+    if (Array.isArray(data.bosses)) {
+      for (let i = 0; i < gf.bosses.length && i < data.bosses.length; i++) {
+        const s = data.bosses[i];
+        const b = gf.bosses[i];
+        if (!s || !b) continue;
+        b.alive = !!s.alive;
+        if (typeof s.hp === 'number') b.hp = clamp(s.hp, 0, b.maxHp);
+      }
+    }
+    if (gf.cleared) {
+      for (const b of gf.bosses) b.alive = false;
+      gf.banner = 0;
+    }
+    // A begun fight resumes with the breath the save holds, not a fresh one.
+    // A save taken at her last breath resumes the fall instead of leaving her
+    // standing in the gate with nothing left to lose.
+    if (gf.started) {
+      gf.hero = this.heroVitals();
+      gf.hero.invuln = 0;
+      if (gf.hero.hp <= 0) gf.down = 1.7;
+    }
+  }
+
+  // The last street is a scene of its own: the walk to her place, then the
+  // duel with Blue and Brown. A save made there keeps the fight where it stood
+  // instead of putting her back on the road before it.
+  streetSave() {
+    if (this.bossBattle) {
+      const battle = this.bossBattle;
+      return {
+        x: this.player.x,
+        phase: battle.phase,
+        defeated: battle.defeated,
+        brownEngaged: !!battle.brownEngaged,
+        finish: !!battle.finish,
+        bosses: battle.bosses.map((b) => ({
+          kind: b.kind, hp: Math.max(0, b.hp), alive: !!b.alive, escaped: !!b.escaped, x: b.x,
+        })),
+      };
+    }
+    if (this.finale) return { cinematic: true };
+    return null;
+  }
+
+  restoreLastStreet(data) {
+    if (!this.cityScene) this.cityScene = buildCityScene();
+    this.level = this.cityScene;
+    this.combat = null;
+    this.shop = null;
+    this.shopNear = false;
+    this.nearby = null;
+    this.card = null;
+    const x = typeof data.x === 'number'
+      ? clamp(data.x, 24, this.level.width - 24)
+      : this.level.arenaX - 74;
+    this.player.x = x;
+    this.player.y = groundAt(this.level, x);
+    this.guardians = this.makeGuardians(x);
+    this.beginBossBattle(x);
+    const battle = this.bossBattle;
+    battle.phase = data.phase === 'brown' ? 'brown' : 'blue';
+    battle.defeated = Math.max(0, Math.round(data.defeated) || 0);
+    if (Array.isArray(data.bosses)) {
+      for (const saved of data.bosses) {
+        const b = battle.bosses.find((entry) => entry.kind === saved.kind);
+        if (!b) continue;
+        if (typeof saved.hp === 'number') b.hp = clamp(saved.hp, 0, b.maxHp);
+        b.alive = !!saved.alive;
+        b.escaped = !!saved.escaped;
+        if (typeof saved.x === 'number') {
+          b.x = clamp(saved.x, 24, this.level.width - 24);
+          b.y = groundAt(this.level, b.x);
+        }
+      }
+    }
+    battle.brownEngaged = !!data.brownEngaged;
+    if (battle.brownEngaged) {
+      const brown = battle.bosses.find((entry) => entry.kind === 'brown');
+      if (brown) {
+        brown.slamClock = 1.9;
+        brown.slamRecover = 0;
+      }
+    }
+    if (data.finish) {
+      const brown = battle.bosses.find((entry) => entry.kind === 'brown');
+      if (brown) {
+        brown.hp = 0;
+        brown.alive = false;
+        this.beginBrownFinish(brown);
+      }
+    }
+    this.cam.x = clamp(x - W * 0.24 + 28, 0, Math.max(0, this.level.width - W));
+  }
+
+  // The purse a road pays out of, and what is left of it. Loading without
+  // this would give the stage a new purse, and every fallen foe could be
+  // killed a second time for souls it had already paid.
+  restoreSoulPurse(data) {
+    if (!data) return;
+    if (typeof data.soulPurse === 'number') this.soulPurse = Math.max(0, data.soulPurse);
+    if (typeof data.soulPurseStart === 'number') {
+      this.soulPurseStart = Math.max(0, data.soulPurseStart);
+    }
+    if (typeof data.soulEvents === 'number') this.soulEvents = Math.max(0, data.soulEvents);
+  }
+
   saveNow() {
     if (!this.level) return false;
     const hp = this.heroHPNow();
@@ -964,6 +1171,14 @@ export class Game {
       bought: [...this.bought.entries()],
       lifeHP: typeof hp === 'number' ? hp : null,
       shieldHP: typeof this.shieldHP === 'number' ? this.shieldHP : null,
+      // The road itself, not only her: what is still standing on it, and
+      // what is left in the purse it pays out of.
+      soulPurse: this.soulPurse,
+      soulPurseStart: this.soulPurseStart,
+      soulEvents: this.soulEvents,
+      wilds: this.wildsSave(),
+      gardenFight: this.gardenSave(),
+      street: this.streetSave(),
     };
     if (this.topdown) {
       data.garden = true;
@@ -1004,7 +1219,17 @@ export class Game {
     this.shieldHP = typeof shield === 'number' ? shield : null;
     this.savedFlash = 0;
 
-    if (data.garden) {
+    if (data.street) {
+      // The last street, either the walk to her place or the duel itself.
+      // The road's fight is left behind here, as it is in beginFinale, and
+      // the road she came by is kept for the save label.
+      this.levelIndex = clamp(Math.round(data.stage) || 0, 0, LEVEL_COUNT - 1);
+      this.combat = null;
+      this.shop = null;
+      this.shopNear = false;
+      if (data.street.cinematic) this.beginFinale();
+      else this.restoreLastStreet(data.street);
+    } else if (data.garden) {
       this.loadLevel(LEVEL_COUNT - 1);
       this.beginTopdown();
       // beginTopdown gives her a whole breath; the saved one is put back.
@@ -1014,6 +1239,8 @@ export class Game {
       if (typeof data.y === 'number') this.player.y = clamp(data.y, 16, this.topdown.h - 16);
       this.cam.x = clamp(this.player.x - W / 2, 0, Math.max(0, this.topdown.w - W));
       this.cam.y = clamp(this.player.y - H * 0.58, 0, Math.max(0, this.topdown.h - H));
+      this.restoreGarden(data.gardenFight);
+      this.restoreSoulPurse(data);
     } else {
       this.loadLevel(clamp(Math.round(data.stage) || 0, 0, LEVEL_COUNT - 1));
       if (typeof data.x === 'number') {
@@ -1023,6 +1250,8 @@ export class Game {
         this.checkpointX = x;
         this.cam.x = clamp(x - W * 0.4, 0, Math.max(0, this.level.width - W));
       }
+      this.restoreWilds(data.wilds);
+      this.restoreSoulPurse(data);
     }
     this.mode = 'play';
     this.paused = false;

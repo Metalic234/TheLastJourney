@@ -1,5 +1,12 @@
-THE LAST JOURNEY — Android Edition (v2.2.12)
+THE LAST JOURNEY — Android Edition (v2.2.13)
 =============================================
+
+WHAT'S NEW IN v2.2.13
+----------------------
+- LOADING KEEPS THE ROAD. A saved road no longer hands back its dead or
+  mends its keeper: fallen foes stay fallen, a boss keeps the wounds it
+  had already taken, and the last gate stays as it was. The purse is not
+  refilled, so no foe can be killed twice for the souls it already paid.
 
 WHAT'S NEW IN v2.2.12
 ---------------------
@@ -7,8 +14,9 @@ WHAT'S NEW IN v2.2.12
   title art. The arrows choose, E takes a row.
 - SAVE GAME. The pause menu has a slot of its own: pause a road, choose
   SAVE GAME, and the journey is kept — stage, spot, souls, memories,
-  wares and breath. LOAD on the main menu returns there exactly. One
-  slot; saving again replaces it.
+  wares and breath, and the road itself: the fallen stay fallen, a hurt
+  keeper keeps its wounds, and the purse is not refilled. LOAD on the
+  main menu returns there exactly. One slot; saving again replaces it.
 - THE DEVELOPER'S ROOM. OPTIONS holds SOUND and DEVELOPER MODE. Developer
   mode asks for a three-digit code; 234 unlocks STAGE SELECT, a window
   with all nine roads and THE STONE GARDEN on it. Pick one with the
@@ -514,7 +522,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.12, versionCode 34, package
+This build: versionName 2.2.13, versionCode 35, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH

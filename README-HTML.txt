@@ -46,8 +46,9 @@ The game opens on a menu now, over the title art: START NEW, LOAD, OPTIONS
 and EXIT. W/S or the arrows choose, E takes a row.
 
 - LOAD brings back the road she saved: the stage, the spot she stood on,
-  her souls, memories, wares and breath. It reads EMPTY until a road has
-  been kept.
+  her souls, memories, wares and breath — and the road itself: the fallen
+  stay fallen, a hurt keeper keeps its wounds, and the purse is not refilled.
+  It reads EMPTY until a road has been kept.
 - SAVE GAME is in the pause menu. Pause a road, choose SAVE GAME, and that
   is the road LOAD returns to. There is one slot; saving replaces it.
 - OPTIONS holds SOUND and DEVELOPER MODE. Developer mode asks for a
