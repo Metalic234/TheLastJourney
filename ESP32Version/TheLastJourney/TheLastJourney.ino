@@ -69,7 +69,27 @@ static const GameSaveStore POCKET_STORE = {
   pocket_save_write, pocket_save_read, pocket_save_clear
 };
 
+/* Boot report: what the slot holds and whether the engine will offer it.
+ * Prints once, so the serial monitor alone tells a power cycle apart from
+ * an empty or unreadable slot. */
+static void pocket_save_report(void) {
+  unsigned len = 0;
+  int kept;
+  if (prefs.begin(SAVE_NAMESPACE, true)) {
+    len = (unsigned)prefs.getBytesLength(SAVE_KEY);
+    prefs.end();
+  }
+  kept = game_save_available();
+  Serial.print("TLJ save slot: ");
+  Serial.print(len);
+  Serial.print(" bytes, ");
+  Serial.println(kept ? "kept (CONTINUE at boot)" : "not kept (no CONTINUE)");
+}
+
 void setup() {
+  Serial.begin(115200);
+  delay(200);                  /* let the monitor attach before the line */
+
   pinMode(PIN_LEFT, INPUT_PULLUP);
   pinMode(PIN_RIGHT, INPUT_PULLUP);
   pinMode(PIN_JUMP, INPUT_PULLUP);
@@ -80,6 +100,7 @@ void setup() {
   tft.fillScreen(TFT_BLACK);
 
   game_save_store(&POCKET_STORE);
+  pocket_save_report();
   game_init();
   lastFrame = micros();
 }

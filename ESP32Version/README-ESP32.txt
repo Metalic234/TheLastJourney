@@ -68,6 +68,14 @@ The slot costs 48 bytes of static state and a 512-byte buffer on the stack;
 the blob itself is 298 bytes on a road (318 at most, with all ten spiders),
 against a board that already carries a 115,200-byte framebuffer.
 
+At boot the sketch prints one line to the serial monitor at 115,200 baud:
+the number of bytes in the slot and whether the engine reads it as kept,
+for example `TLJ save slot: 298 bytes, kept (CONTINUE at boot)`. An empty
+slot reads `0 bytes, not kept (no CONTINUE)`; a slot that holds bytes but
+is refused prints that length with `not kept`, which is what a damaged
+blob looks like. So a power cycle can be checked from the monitor without
+touching the buttons.
+
 THE KEEPERS
 -----------
 The last three roads end in a fight. The keeper holds the end of the road
