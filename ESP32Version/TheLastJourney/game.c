@@ -250,8 +250,10 @@ static int fish_n;
 static float fish_t;
 
 static float cam;
-static int state; /* 0 play, 1 clear, 2 dead, 3 end, 4 shop, 5 menu */
+static int state; /* 0 play, 1 clear, 2 dead, 3 end, 4 shop, 5 menu, 6 boot */
 static int pause_sel;
+static int boot_sel;
+static float saved_t;   /* a warm line after the road has been kept */
 static float state_t;
 static float banner;
 static int finished;
@@ -1027,6 +1029,344 @@ static void reset_stage(int idx) {
   banner = 2.6f;
 }
 
+/* ---- the save slot ----------------------------------------------------- */
+/* One blob, well under half a kilobyte: the road she stands on, the purse it
+ * still owes her, every foe still standing, the keeper's wounds and the two
+ * at the last gate. The board keeps the bytes (flash on the ESP32, a file in
+ * the harness); the engine only turns its state into them and back. */
+#define SAVE_MAGIC0 'T'
+#define SAVE_MAGIC1 'L'
+#define SAVE_MAGIC2 'J'
+#define SAVE_VERSION 1
+
+static const GameSaveStore *save_store;
+
+typedef struct {
+  uint8_t *p;
+  int n, cap, ok;
+} SaveOut;
+
+typedef struct {
+  const uint8_t *p;
+  int n, at, ok;
+} SaveIn;
+
+static void s8(SaveOut *o, unsigned v) {
+  if (o->n >= o->cap) { o->ok = 0; return; }
+  o->p[o->n++] = (uint8_t)(v & 0xFF);
+}
+
+static void s16(SaveOut *o, unsigned v) {
+  s8(o, v & 0xFF);
+  s8(o, (v >> 8) & 0xFF);
+}
+
+static void s32(SaveOut *o, uint32_t v) {
+  s16(o, v & 0xFFFF);
+  s16(o, v >> 16);
+}
+
+static void sf(SaveOut *o, float v) {
+  uint32_t u;
+  memcpy(&u, &v, sizeof u);
+  s32(o, u);
+}
+
+static unsigned g8(SaveIn *r) {
+  if (r->at >= r->n) { r->ok = 0; return 0; }
+  return r->p[r->at++];
+}
+
+static unsigned g16(SaveIn *r) {
+  unsigned a = g8(r);
+  return a | (g8(r) << 8);
+}
+
+static uint32_t g32(SaveIn *r) {
+  uint32_t a = g16(r);
+  return a | ((uint32_t)g16(r) << 16);
+}
+
+static float gf(SaveIn *r) {
+  uint32_t u = g32(r);
+  float f;
+  memcpy(&f, &u, sizeof f);
+  return f;
+}
+
+static unsigned save_sum(const uint8_t *b, int n) {
+  unsigned s = 0;
+  int i;
+  for (i = 0; i < n; i++) s = (s + b[i] * 131u + (unsigned)i) & 0xFFFF;
+  return s;
+}
+
+static int clamp_int(int v, int a, int b) {
+  return v < a ? a : (v > b ? b : v);
+}
+
+void game_save_store(const GameSaveStore *store) { save_store = store; }
+
+int game_save_available(void) {
+  uint8_t head[4];
+  int n;
+  if (!save_store || !save_store->read) return 0;
+  n = save_store->read(head, 4);
+  return n >= 4 && head[0] == SAVE_MAGIC0 && head[1] == SAVE_MAGIC1
+      && head[2] == SAVE_MAGIC2 && head[3] == SAVE_VERSION;
+}
+
+int game_save_now(void) {
+  uint8_t buf[GAME_SAVE_MAX];
+  SaveOut o;
+  unsigned sum, m;
+  int i;
+
+  if (!save_store || !save_store->write) return 0;
+  o.p = buf;
+  o.n = 0;
+  o.cap = GAME_SAVE_MAX - 2; /* the checksum takes the last two */
+  o.ok = 1;
+
+  s8(&o, SAVE_MAGIC0);
+  s8(&o, SAVE_MAGIC1);
+  s8(&o, SAVE_MAGIC2);
+  s8(&o, SAVE_VERSION);
+  s8(&o, (unsigned)clamp_int(stage_i, 0, 3));
+  s8(&o, td_on ? 1 : 0);
+  s8(&o, (unsigned)clamp_int(max_hp, 1, 5));
+  s8(&o, shield_on ? 1 : 0);
+  s8(&o, (unsigned)clamp_int(shield_hp, 0, 1));
+  s8(&o, pw_fire ? 1 : 0);
+  s8(&o, pw_ice ? 1 : 0);
+  s8(&o, pw_elec ? 1 : 0);
+  s8(&o, auto_kill ? 1 : 0);
+  s16(&o, (unsigned)clamp_int(bots_killed, 0, 65535));
+  s32(&o, (uint32_t)clamp_int(souls, 0, 1000000));
+  s16(&o, (unsigned)clamp_int(purse, 0, 65535));
+  s16(&o, (unsigned)clamp_int(purse_start, 0, 65535));
+  s16(&o, (unsigned)clamp_int(purse_left, 0, 65535));
+
+  sf(&o, p.x);
+  sf(&o, p.y);
+  sf(&o, p.vx);
+  sf(&o, p.vy);
+  s8(&o, (unsigned)clamp_int(p.hp, 0, 255));
+  s8(&o, p.facing < 0 ? 0 : 1);
+  sf(&o, p.stamina);
+  s8(&o, p.winded ? 1 : 0);
+
+  s8(&o, (unsigned)clamp_int(mem_n, 0, MAX_MEM));
+  s8(&o, (unsigned)clamp_int(mem_taken, 0, MAX_MEM));
+  m = 0;
+  for (i = 0; i < mem_n && i < 8; i++) if (mems[i].taken) m |= 1u << i;
+  s8(&o, m);
+
+  s8(&o, (unsigned)clamp_int(spider_n, 0, MAX_SPIDERS));
+  for (i = 0; i < spider_n && i < MAX_SPIDERS; i++) {
+    sf(&o, spiders[i].x);
+    sf(&o, spiders[i].home);
+    s8(&o, spiders[i].dir < 0 ? 0 : 1);
+    s8(&o, spiders[i].alive ? 1 : 0);
+  }
+
+  s8(&o, (unsigned)clamp_int(boss_qi, 0, KEEPERS - 1));
+  s8(&o, (unsigned)clamp_int(boss.kind, 0, 5));
+  sf(&o, boss.hp);
+  sf(&o, boss.max_hp);
+  sf(&o, boss.x);
+  sf(&o, boss.home);
+  sf(&o, boss.intro);
+  sf(&o, boss.cd);
+  sf(&o, boss.burn_t);
+  sf(&o, boss.ice_t);
+  sf(&o, boss.shock_t);
+  sf(&o, boss.cast_t);
+  sf(&o, boss.hop_t);
+  sf(&o, boss.hop_from);
+  sf(&o, boss.hop_to);
+  sf(&o, boss.lift);
+  s8(&o, boss.alive ? 1 : 0);
+  s8(&o, boss.active ? 1 : 0);
+  s8(&o, (unsigned)clamp_int(boss.rot, 0, 255));
+  s16(&o, (unsigned)clamp_int(boss.hops, 0, 65535));
+
+  s8(&o, (unsigned)clamp_int(td_fight, 0, 2));
+  s8(&o, td_shard_turn ? 1 : 0);
+  for (i = 0; i < 3; i++) {
+    sf(&o, td_kx[i]);
+    sf(&o, td_ky[i]);
+    s8(&o, td_kf[i] < 0 ? 0 : 1);
+  }
+  for (i = 0; i < 2; i++) {
+    sf(&o, td_boss[i].x);
+    sf(&o, td_boss[i].y);
+    sf(&o, td_boss[i].hp);
+    sf(&o, td_boss[i].max_hp);
+    sf(&o, td_boss[i].cd);
+    sf(&o, td_boss[i].windup);
+    sf(&o, td_boss[i].dash);
+    sf(&o, td_boss[i].vx);
+    sf(&o, td_boss[i].vy);
+  }
+
+  if (!o.ok) return 0;
+  sum = save_sum(buf, o.n);
+  buf[o.n] = (uint8_t)(sum & 0xFF);
+  buf[o.n + 1] = (uint8_t)(sum >> 8);
+  if (o.n + 2 > GAME_SAVE_MAX) return 0;
+  return save_store->write(buf, o.n + 2) == o.n + 2;
+}
+
+int game_load_saved(void) {
+  uint8_t buf[GAME_SAVE_MAX];
+  SaveIn r;
+  unsigned want, m;
+  int n, i, stage, kept_spiders, kind;
+
+  if (!save_store || !save_store->read) return 0;
+  n = save_store->read(buf, GAME_SAVE_MAX);
+  if (n < 8 || n > GAME_SAVE_MAX) return 0;
+  if (buf[0] != SAVE_MAGIC0 || buf[1] != SAVE_MAGIC1
+      || buf[2] != SAVE_MAGIC2 || buf[3] != SAVE_VERSION) return 0;
+  want = (unsigned)buf[n - 2] | ((unsigned)buf[n - 1] << 8);
+  if (save_sum(buf, n - 2) != want) return 0;
+
+  stage = buf[4];
+  if (stage > 3 || buf[5] > 1) return 0;
+
+  /* Rebuild the road she stood on (ground, sky, palette), then put every
+   * living thing back exactly where the save left it. */
+  reset_stage(stage);
+  clear_weather();
+
+  r.p = buf;
+  r.n = n - 2;
+  r.at = 4;
+  r.ok = 1;
+
+  stage = (int)g8(&r);
+  td_on = g8(&r) ? 1 : 0;
+  max_hp = clamp_int((int)g8(&r), 1, 5);
+  shield_on = g8(&r) ? 1 : 0;
+  shield_hp = clamp_int((int)g8(&r), 0, 1);
+  pw_fire = g8(&r) ? 1 : 0;
+  pw_ice = g8(&r) ? 1 : 0;
+  pw_elec = g8(&r) ? 1 : 0;
+  auto_kill = g8(&r) ? 1 : 0;
+  bots_killed = (int)g16(&r);
+  souls = (int)g32(&r);
+  if (souls > 1000000) souls = 1000000;
+  purse = (int)g16(&r);
+  purse_start = (int)g16(&r);
+  purse_left = (int)g16(&r);
+
+  p.x = clampf(gf(&r), 8.0f, stage_len - 8.0f);
+  p.y = gf(&r);
+  p.vx = gf(&r);
+  p.vy = gf(&r);
+  p.hp = clamp_int((int)g8(&r), 0, max_hp);
+  p.facing = g8(&r) ? 1 : -1;
+  p.stamina = clampf(gf(&r), 0.0f, 100.0f);
+  p.winded = g8(&r) ? 1 : 0;
+  p.invuln = 0.0f;
+  p.shoot_cd = 0.0f;
+  p.on_ground = 1;
+
+  mem_n = clamp_int((int)g8(&r), 0, MAX_MEM);
+  mem_taken = clamp_int((int)g8(&r), 0, mem_n);
+  m = g8(&r);
+  for (i = 0; i < MAX_MEM; i++) mems[i].taken = (i < mem_n && ((m >> i) & 1u)) ? 1 : 0;
+
+  kept_spiders = clamp_int((int)g8(&r), 0, MAX_SPIDERS);
+  spider_n = kept_spiders;
+  for (i = 0; i < kept_spiders; i++) {
+    spiders[i].x = gf(&r);
+    spiders[i].home = gf(&r);
+    spiders[i].dir = g8(&r) ? 1 : -1;
+    spiders[i].alive = g8(&r) ? 1 : 0;
+  }
+  for (; i < MAX_SPIDERS; i++) spiders[i].alive = 0;
+
+  boss_qi = clamp_int((int)g8(&r), 0, KEEPERS - 1);
+  kind = clamp_int((int)g8(&r), 0, 5);
+  boss.kind = kind;
+  boss.hp = gf(&r);
+  boss.max_hp = gf(&r);
+  boss.x = gf(&r);
+  boss.home = gf(&r);
+  boss.intro = gf(&r);
+  boss.cd = gf(&r);
+  boss.burn_t = gf(&r);
+  boss.ice_t = gf(&r);
+  boss.shock_t = gf(&r);
+  boss.cast_t = gf(&r);
+  boss.hop_t = gf(&r);
+  boss.hop_from = gf(&r);
+  boss.hop_to = gf(&r);
+  boss.lift = gf(&r);
+  boss.alive = g8(&r) ? 1 : 0;
+  boss.active = g8(&r) ? 1 : 0;
+  boss.rot = (int)g8(&r);
+  boss.hops = (int)g16(&r);
+  boss.claw_t = 0.0f;
+  boss.pounce_t = 0.0f;
+  boss.pounce_x = boss.x;
+  boss.steam_t = 0.0f;
+  boss.steam_burst = 0.0f;
+  boss.bob = 0.0f;
+  boss.flash = 0.0f;
+  boss.rain_t = 0.0f;
+  boss.base_y = 0.0f;
+
+  td_fight = clamp_int((int)g8(&r), 0, 2);
+  td_shard_turn = g8(&r) ? 1 : 0;
+  for (i = 0; i < 3; i++) {
+    td_kx[i] = clampf(gf(&r), 8.0f, TD_W - 8.0f);
+    td_ky[i] = clampf(gf(&r), 12.0f, TD_H - 6.0f);
+    td_kf[i] = g8(&r) ? 1 : -1;
+  }
+  for (i = 0; i < 2; i++) {
+    td_boss[i].x = clampf(gf(&r), 12.0f, TD_W - 12.0f);
+    td_boss[i].y = clampf(gf(&r), 26.0f, TD_H - 10.0f);
+    td_boss[i].hp = gf(&r);
+    td_boss[i].max_hp = gf(&r);
+    td_boss[i].cd = gf(&r);
+    td_boss[i].windup = gf(&r);
+    td_boss[i].dash = gf(&r);
+    td_boss[i].vx = gf(&r);
+    td_boss[i].vy = gf(&r);
+    td_boss[i].flash = 0.0f;
+  }
+  for (i = 0; i < TD_SHOTS; i++) td_shot[i].live = 0;
+  td_invuln = 0.0f;
+  td_hurt_t = 0.0f;
+  td_down_t = 0.0f;
+  td_shard_cd = 0.4f;
+  td_bolt_cd = 0.9f;
+  td_gate_x = TD_W - 76.0f;
+  td_gate_y = 58.0f;
+  td_camx = clampf(p.x - W * 0.5f, 0.0f, TD_W - W);
+  td_camy = clampf(p.y - H * 0.58f, 0.0f, TD_H - H);
+  if (!td_on) {
+    for (i = 0; i < 3; i++) { td_kx[i] = p.x; td_ky[i] = p.y; td_kf[i] = 1; }
+    td_fight = 0;
+  }
+
+  if (!r.ok) { reset_stage(0); p.hp = max_hp; return 0; }
+
+  cam = clampf(p.x - 110.0f, 0.0f, stage_len - W);
+  keeper_t = 0.0f;
+  saved_t = 0.0f;
+  shop_sel = 0;
+  shop_flash = 0.0f;
+  finished = 0;
+  banner = 1.2f;
+  state = 0;
+  state_t = 0;
+  return 1;
+}
+
 void game_init(void) {
   finished = 0;
   td_on = 0;
@@ -1043,6 +1383,12 @@ void game_init(void) {
   memset(fb, 0, sizeof(fb));
   reset_stage(0);
   p.hp = max_hp;
+  saved_t = 0.0f;
+  /* A kept road opens on the boot menu, where LOAD lives on the desktop. */
+  if (game_save_available()) {
+    state = 6;
+    boot_sel = 0;
+  }
 }
 
 /* ---- rules ------------------------------------------------------------- */
@@ -2839,12 +3185,13 @@ static void draw_shop(void) {
 
 /* ---- the pause menu ---------------------------------------------------- */
 /* Four buttons have no room for a fifth, so both directions at once opens
- * this. It holds the two things a bad fight needs: the same road, from its
- * beginning, and the whole journey, from its first. There is no sound here,
- * so the desktop menu's SOUND row has nothing to do on this board. */
-#define PAUSE_ROWS 3
+ * this. It holds the road as it stands (SAVE GAME), the two things a bad
+ * fight needs — the same road from its beginning and the whole journey from
+ * its first — and the way back in. There is no sound here, so the desktop
+ * menu's SOUND row has nothing to do on this board. */
+#define PAUSE_ROWS 4
 static const char *PAUSE_NAME[PAUSE_ROWS] = {
-  "RESUME", "RESTART THIS ROAD", "BEGIN AGAIN",
+  "RESUME", "SAVE GAME", "RESTART THIS ROAD", "BEGIN AGAIN",
 };
 
 static void draw_pause(void) {
@@ -2872,8 +3219,57 @@ static void draw_pause(void) {
     text(PAUSE_NAME[i], 80, y, 1, i == pause_sel ? to565(0xFFFFFF) : to565(0xB9B2C8));
   }
 
-  text_center("LEFT RIGHT CHOOSE   C GO   X BACK", 130, 1, to565(0x8D869F));
+  if (saved_t > 0.0f)
+    text_center("THE ROAD IS KEPT", 132, 1, to565(0xC8E6A0));
+  else
+    text_center("LEFT RIGHT CHOOSE   C GO   X BACK", 132, 1, to565(0x8D869F));
   text_center("LEFT RIGHT CHOOSE   C GO   X BACK", H - 12, 1, to565(0x8D869F));
+}
+
+/* ---- the boot menu ----------------------------------------------------- */
+/* The board has no title screen of its own, so a saved road brings one with
+ * it: the way back into it, or the first road from its first step. */
+#define BOOT_ROWS 2
+static const char *BOOT_NAME[BOOT_ROWS] = {
+  "CONTINUE YOUR JOURNEY", "BEGIN A NEW ONE",
+};
+
+static void draw_boot(void) {
+  int i, y;
+
+  dim_screen();
+  rect(40, 40, W - 80, 100, to565(0x161220));
+  rect(40, 40, W - 80, 1, to565(0x8E7FB0));
+  rect(40, 139, W - 80, 1, to565(0x8E7FB0));
+  rect(40, 40, 1, 100, to565(0x8E7FB0));
+  rect(W - 41, 40, 1, 100, to565(0x8E7FB0));
+
+  text_center("THE LAST JOURNEY", 50, 2, to565(0xF0ECDC));
+  text_center("A ROAD IS KEPT", 72, 1, to565(0x9089A2));
+
+  for (i = 0; i < BOOT_ROWS; i++) {
+    y = 92 + i * 16;
+    if (i == boot_sel) {
+      rect(48, y - 3, W - 96, 11, to565(0x2A2140));
+      px(50, y + 1, to565(0xFFD9A0));
+      px(50, y + 2, to565(0xFFD9A0));
+      px(51, y + 2, to565(0xFFD9A0));
+      px(50, y + 3, to565(0xFFD9A0));
+    }
+    text(BOOT_NAME[i], 60, y, 1, i == boot_sel ? to565(0xFFFFFF) : to565(0xB9B2C8));
+  }
+
+  text_center("LEFT RIGHT CHOOSE   C GO", 128, 1, to565(0x8D869F));
+}
+
+static void update_boot(int left_pressed, int right_pressed, int action_pressed) {
+  if (left_pressed) boot_sel = (boot_sel + BOOT_ROWS - 1) % BOOT_ROWS;
+  if (right_pressed) boot_sel = (boot_sel + 1) % BOOT_ROWS;
+  if (!action_pressed) return;
+  if (boot_sel == 0 && game_load_saved()) return;
+  /* No road came back (or she chose the first road): begin at the start. */
+  reset_stage(0);
+  p.hp = max_hp;
 }
 
 static void update_pause(int left_pressed, int right_pressed, int jump_pressed, int action_pressed) {
@@ -2885,6 +3281,9 @@ static void update_pause(int left_pressed, int right_pressed, int jump_pressed, 
   if (pause_sel == 0) {
     state = 0;
   } else if (pause_sel == 1) {
+    /* The road as it stands, foes and purse included, goes to the slot. */
+    saved_t = game_save_now() ? 1.6f : 0.0f;
+  } else if (pause_sel == 2) {
     /* The road again from its first step, her breath whole, and everything
      * she has bought still hers — the stall is waiting at the start of it.
      * In the garden this is the garden again, not the road before it. */
@@ -2893,6 +3292,8 @@ static void update_pause(int left_pressed, int right_pressed, int jump_pressed, 
     else reset_stage(stage_i);
   } else {
     game_init();
+    /* BEGIN AGAIN means the first road now, not the boot menu. */
+    if (state == 6) state = 4;
   }
 }
 
@@ -2911,6 +3312,7 @@ void game_update(float dt, GameInput in) {
   if (dt > 0.1f) dt = 0.1f;
   if (banner > 0.0f) banner -= dt;
   if (keeper_t > 0.0f) keeper_t -= dt;
+  if (saved_t > 0.0f) saved_t -= dt;
 
   if (state == 1) {
     state_t -= dt;
@@ -2935,6 +3337,8 @@ void game_update(float dt, GameInput in) {
     if (action_pressed) { finished = 0; reset_stage(0); }
   } else if (state == 5) {
     update_pause(left_pressed, right_pressed, jump_pressed, action_pressed);
+  } else if (state == 6) {
+    update_boot(left_pressed, right_pressed, action_pressed);
   } else {
     if (menu_pressed) {
       state = 5;
@@ -2950,6 +3354,7 @@ void game_update(float dt, GameInput in) {
   draw_hud();
   if (state == 4) draw_shop();
   else if (state == 5) draw_pause();
+  else if (state == 6) draw_boot();
 }
 
 const uint16_t *game_framebuffer(void) { return fb; }
@@ -2998,6 +3403,34 @@ void game_test_warp(int stage, int keeper) {
   state_t = 0;
   keeper_t = 0.0f;
   banner = 1.0f;
+}
+
+/* Host harness only: stand at the last gate, in the garden. */
+void game_test_garden(void) {
+  stage_i = 3;
+  td_enter();
+}
+
+/* Host harness only: take a known bite out of the standing keeper. */
+void game_test_hurt_boss(int dmg) {
+  boss.hp -= (float)dmg;
+  if (boss.hp < 1.0f) boss.hp = 1.0f;
+  boss.flash = 0.12f;
+}
+
+/* Host harness only: the parts of the road a save has to bring back. */
+int game_test_purse_left(void) { return purse_left; }
+int game_test_spider_alive(int i) {
+  return (i >= 0 && i < spider_n) ? spiders[i].alive : 0;
+}
+void game_test_kill_spider(void) {
+  int i;
+  for (i = 0; i < spider_n; i++) {
+    if (spiders[i].alive) { spiders[i].alive = 0; return; }
+  }
+}
+int game_test_td_boss_hp(int i) {
+  return (i >= 0 && i < 2) ? (int)(td_boss[i].hp + 0.5f) : 0;
 }
 
 /* Host harness only: what of a keeper's weather is on the board right now. */

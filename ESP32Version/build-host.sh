@@ -4,11 +4,21 @@
 #   ./build-host.sh --no-run   compile only
 #   ./build-host.sh --duel     fight the wilds' three keepers with a controller
 #   ./build-host.sh --shots    the duel, plus PPM frames of the tide's attacks
+#   ./build-host.sh --save     save a road, reboot and resume it, and compare
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${TMPDIR:-/tmp}/tlj_pocket"
 mkdir -p "$HERE/frames"
+
+if [ "${1:-}" = "--save" ]; then
+  cc -O2 -std=c99 -Wall -Wextra -DGAME_TEST -I"$HERE/TheLastJourney" \
+    "$HERE/host/save_check.c" "$HERE/TheLastJourney/game.c" \
+    -lm -o "$OUT-save"
+  echo "built $OUT-save"
+  "$OUT-save"
+  exit 0
+fi
 
 if [ "${1:-}" = "--duel" ] || [ "${1:-}" = "--shots" ]; then
   cc -O2 -std=c99 -Wall -Wextra -DGAME_TEST -I"$HERE/TheLastJourney" \

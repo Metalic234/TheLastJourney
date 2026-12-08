@@ -36,14 +36,37 @@ CONTROLS
   the three keepers fire on their own at the two bosses, so the buttons
   stay on the walking; the line under the picture says so.
 
-  LEFT + RIGHT       open the menu. It holds RESUME, RESTART THIS ROAD and
-                     BEGIN AGAIN, which is what a title screen would do:
-                     a road restarts from its first step with her breath
-                     whole and everything she has bought still hers, and
-                     the stall waiting at the start of it. There is no
-                     sound on this board, so there is no SOUND row.
-                     In the menu LEFT / RIGHT choose, C takes the row and
-                     JUMP steps back out.
+  LEFT + RIGHT       open the menu. It holds RESUME, SAVE GAME, RESTART
+                     THIS ROAD and BEGIN AGAIN, which is what a title
+                     screen would do: a road restarts from its first step
+                     with her breath whole and everything she has bought
+                     still hers, and the stall waiting at the start of it.
+                     There is no sound on this board, so there is no SOUND
+                     row. In the menu LEFT / RIGHT choose, C takes the row
+                     and JUMP steps back out.
+
+KEEPING A ROAD
+--------------
+SAVE GAME writes the road as it stands to the board's flash: the stage
+and the spot she stands on, her hearts and breath, her souls and wares,
+the purse and how much of it the road still owes, every spider still
+standing, the keeper's wounds and which of the wilds' three holds the
+glade, and — in the garden — the fight at the last gate, the three who
+walk behind her, and Red's and Yellow's health. A save that held only the
+road and the purse handed a cut-down keeper back whole and a purse
+already paid back full; a kept road now resumes exactly where it was left,
+and no foe pays twice.
+
+A kept road opens the game on a two-row boot menu instead of the first
+road: CONTINUE YOUR JOURNEY resumes it, BEGIN A NEW ONE starts the first
+road. One slot; saving again replaces it. The bytes sit in the board's own
+flash (NVS, namespace "tlj", key "slot"), so a power cycle keeps the road
+and only a new upload wipes it. BEGIN A NEW ONE leaves the slot alone: it
+is replaced the next time SAVE GAME is chosen.
+
+The slot costs 48 bytes of static state and a 512-byte buffer on the stack;
+the blob itself is 298 bytes on a road (318 at most, with all ten spiders),
+against a board that already carries a 115,200-byte framebuffer.
 
 THE KEEPERS
 -----------
@@ -287,6 +310,18 @@ with her life carried from one to the next, then does the sequence again
 with slower hands (a tenth of a second more to see each thing, and the
 button hit a quarter as often).
 
+The save slot is checked the same way, with a buffer standing in for the
+board's flash:
+
+  ./build-host.sh --save
+
+It hurts a keeper, puts a spider down, keeps the road, reboots the engine
+and resumes through the boot menu, then compares the stage, the keeper and
+its wounds, the fallen foe, the souls, the payouts still waiting, her spot
+and her hearts. A second pass does the same in the garden with Red and
+Yellow already hurt, and a deliberately damaged blob must be refused
+rather than half-applied.
+
 To see the tide rather than its numbers:
 
   ./build-host.sh --shots
@@ -386,4 +421,5 @@ FILES
   TheLastJourney/TheLastJourney.ino   ESP32 + TFT_eSPI wrapper
   host/main_host.c             desktop harness and frame dumper
   host/wilds_duel.c            a controller that fights the three keepers
-  build-host.sh                builds and runs either harness
+  host/save_check.c            keeps a road, reboots and resumes it
+  build-host.sh                builds and runs any of the harnesses
