@@ -126,15 +126,34 @@ export function disc(ctx, cx, cy, r, color) {
   }
 }
 
-export function glow(ctx, x, y, r, color, alpha = 1) {
-  if (r <= 0) return;
-  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+// Glows are radial gradients, and a road can carry dozens of them per frame.
+// Building the gradient each time is slow on a weak phone, so each colour,
+// radius and alpha is painted once into a small sprite and reused.
+const glowSprites = new Map();
+function glowSprite(r, color, alpha) {
+  const R = Math.max(1, Math.round(r));
+  const a = Math.round(clamp(alpha, 0, 1) * 100) / 100;
+  const key = `${color}|${R}|${a}`;
+  let sprite = glowSprites.get(key);
+  if (sprite) return sprite;
+  if (glowSprites.size > 260) glowSprites.clear();
+  sprite = makeCanvas(R * 2, R * 2);
+  const g = sprite.getContext('2d');
+  const grd = g.createRadialGradient(R, R, 0, R, R, R);
   const c = hexToRgb(color);
-  g.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${alpha})`);
-  g.addColorStop(0.45, `rgba(${c[0]},${c[1]},${c[2]},${alpha * 0.32})`);
-  g.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
-  ctx.fillStyle = g;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  grd.addColorStop(0, `rgba(${c[0]},${c[1]},${c[2]},${a})`);
+  grd.addColorStop(0.45, `rgba(${c[0]},${c[1]},${c[2]},${a * 0.32})`);
+  grd.addColorStop(1, `rgba(${c[0]},${c[1]},${c[2]},0)`);
+  g.fillStyle = grd;
+  g.fillRect(0, 0, R * 2, R * 2);
+  glowSprites.set(key, sprite);
+  return sprite;
+}
+
+export function glow(ctx, x, y, r, color, alpha = 1) {
+  if (r <= 0 || alpha <= 0) return;
+  const R = Math.max(1, Math.round(r));
+  ctx.drawImage(glowSprite(R, color, alpha), Math.round(x) - R, Math.round(y) - R);
 }
 
 export function makeCanvas(w, h) {

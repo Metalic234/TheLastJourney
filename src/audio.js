@@ -180,7 +180,7 @@ const BIOMES = {
     music: 1,
     riff: true,
     bpm: 168,
-    riffGain: 0.1,
+    riffGain: 0.07,
   },
   village: {
     root: 43,
@@ -240,7 +240,7 @@ export class AudioEngine {
     this.ctx = ctx;
 
     this.master = ctx.createGain();
-    this.master.gain.value = this.muted ? 0 : 0.72;
+    this.master.gain.value = this.muted ? 0 : 0.5;
 
     // A gentle master compressor and rumble filter keep stacked effects from
     // turning into clipping noise when several attacks land at once.
@@ -249,9 +249,9 @@ export class AudioEngine {
     this.clean.frequency.value = 28;
     this.clean.Q.value = 0.7;
     this.compressor = ctx.createDynamicsCompressor();
-    this.compressor.threshold.value = -18;
+    this.compressor.threshold.value = -24;
     this.compressor.knee.value = 18;
-    this.compressor.ratio.value = 3.5;
+    this.compressor.ratio.value = 3;
     this.compressor.attack.value = 0.004;
     this.compressor.release.value = 0.22;
     this.master.connect(this.clean);
@@ -261,12 +261,12 @@ export class AudioEngine {
     this.reverb = ctx.createConvolver();
     this.reverb.buffer = this.makeIR(3.4, 2.6);
     this.revGain = ctx.createGain();
-    this.revGain.gain.value = 0.38;
+    this.revGain.gain.value = 0.3;
     this.reverb.connect(this.revGain);
     this.revGain.connect(this.master);
 
     this.music = ctx.createGain();
-    this.music.gain.value = 0.78;
+    this.music.gain.value = 0.6;
     this.music.connect(this.master);
     this.musicRev = ctx.createGain();
     this.musicRev.gain.value = 0.3;
@@ -274,7 +274,7 @@ export class AudioEngine {
     this.musicRev.connect(this.reverb);
 
     this.fx = ctx.createGain();
-    this.fx.gain.value = 0.78;
+    this.fx.gain.value = 0.62;
     this.fx.connect(this.master);
     this.fxRev = ctx.createGain();
     this.fxRev.gain.value = 0.16;
@@ -319,7 +319,34 @@ export class AudioEngine {
     this.nextChord = ctx.currentTime + 0.3;
     this.nextBell = ctx.currentTime + 3.2;
     this.started = true;
+    this.bindWake();
     this.applyBiome(this.biome, true);
+  }
+
+  // Android suspends the audio context when the app loses focus, the screen
+  // locks or another app takes the audio focus, and it does not always start
+  // again by itself. Any touch, key or return to the app wakes it.
+  bindWake() {
+    if (this.wakeBound) return;
+    this.wakeBound = true;
+    const wake = () => {
+      const ctx = this.ctx;
+      if (ctx && ctx.state !== 'running' && ctx.state !== 'closed') {
+        try {
+          const p = ctx.resume();
+          if (p && p.catch) p.catch(() => {});
+        } catch (e) {
+          /* ignore */
+        }
+      }
+    };
+    this.wake = wake;
+    for (const ev of ['pointerdown', 'touchstart', 'touchend', 'keydown', 'click']) {
+      window.addEventListener(ev, wake, { passive: true, capture: true });
+    }
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) wake();
+    });
   }
 
   makeIR(dur, decay) {
@@ -384,7 +411,7 @@ export class AudioEngine {
   setMuted(m) {
     this.muted = m;
     if (!this.ctx) return;
-    this.master.gain.setTargetAtTime(m ? 0 : 0.72, this.ctx.currentTime, 0.15);
+    this.master.gain.setTargetAtTime(m ? 0 : 0.5, this.ctx.currentTime, 0.15);
   }
 
   toggleMute() {
@@ -394,7 +421,11 @@ export class AudioEngine {
 
   // ---- scheduling -------------------------------------------------------
   update() {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx || this.ctx.state === 'closed') return;
+    if (this.ctx.state !== 'running') {
+      if (this.wake) this.wake();
+      return;
+    }
     const now = this.ctx.currentTime;
     if (this.cfg.riff) {
       // metal keeps its own clock: eighth-note chugs, no pads, no bells
@@ -496,7 +527,11 @@ export class AudioEngine {
 
   // ---- sound effects ----------------------------------------------------
   play(name) {
-    if (!this.ctx || this.ctx.state !== 'running') return;
+    if (!this.ctx) return;
+    if (this.ctx.state !== 'running') {
+      if (this.wake) this.wake();
+      return;
+    }
     const t = this.ctx.currentTime;
     const last = this.lastPlay[name] || 0;
     if (t - last < 0.035) return;

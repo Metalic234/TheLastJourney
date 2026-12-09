@@ -1,5 +1,22 @@
-THE LAST JOURNEY — Android Edition (v2.2.13)
+THE LAST JOURNEY — Android Edition (v2.2.14)
 =============================================
+
+WHAT'S NEW IN v2.2.14
+----------------------
+- SMOOTHER ON SMALL PHONES. The sky, the fog, the vignette and every glow
+  are painted once and reused instead of being rebuilt every frame, and the
+  film grain is one layer instead of twelve. A phone that cannot keep up now
+  drops to a steady 30 frames a second with fewer effects, so a slow handset
+  like the Galaxy A20s no longer stutters through a road or a fight.
+- SOFTER SOUND. The master and music levels are lower, the reverb is less,
+  the metal score is quieter, and the compressor lets less through, so a
+  busy fight no longer turns loud and harsh.
+- SOUND COMES BACK. Android suspends the audio when the screen locks, the
+  app goes to the background or another app takes the sound; the game now
+  wakes it again on the next touch, key or return to the app. This fixes the
+  road that went silent and stayed silent.
+- A BAD FRAME NO LONGER STOPS THE GAME. If one frame throws, the journey
+  keeps running instead of freezing on the spot.
 
 WHAT'S NEW IN v2.2.13
 ----------------------
@@ -537,7 +554,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.13, versionCode 36, package
+This build: versionName 2.2.14, versionCode 37, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH

@@ -87,6 +87,19 @@ const POWERS = [
   { id: 'glide', name: 'GLIDE', color: '#bfe6ff' },
   { id: 'dash', name: 'DASH', color: '#ffb066' },
 ];
+// A phone with little RAM gets the cheaper effects from the first frame. The
+// frame-time check in start() catches the rest.
+function detectWeakPhone() {
+  try {
+    if (!/Android/i.test(navigator.userAgent)) return false;
+    const mem = navigator.deviceMemory;
+    if (typeof mem === 'number' && mem <= 3) return true;
+  } catch (e) {
+    /* ignore */
+  }
+  return false;
+}
+
 function makeVignette() {
   const c = makeCanvas(W, H);
   const g = c.getContext('2d');
@@ -398,6 +411,23 @@ export class Game {
     this.particles = [];
     this.vignette = makeVignette();
     this.grain = [makeGrain(12345), makeGrain(98765)];
+    // The grain used to be drawn as twelve shifted tiles on every frame. Two
+    // screen-sized copies cost one draw call each and look the same.
+    this.grainFull = this.grain.map((tile) => {
+      const c = makeCanvas(W, H);
+      const gg = c.getContext('2d');
+      for (let ty = 0; ty < Math.ceil(H / 150); ty++) {
+        for (let tx = 0; tx < Math.ceil(W / 180); tx++) gg.drawImage(tile, tx * 180, ty * 150);
+      }
+      return c;
+    });
+    this.skyCache = null;
+    this.fogCache = null;
+    // Weak phones (small RAM, or a measured slow frame time) get fewer
+    // full-screen effects and a steady 30 frames a second.
+    this.lowFx = detectWeakPhone();
+    this.slowRun = 0;
+    this.loopErrorLogged = false;
     this.lastStepAt = 0;
 
     this.loadTitleScene();
@@ -1271,12 +1301,29 @@ export class Game {
   start() {
     this.last = performance.now();
     const step = (now) => {
-      const dt = Math.min(0.05, Math.max(0, (now - this.last) / 1000));
-      this.last = now;
-      this.update(dt);
-      this.render();
-      this.input.endFrame();
       requestAnimationFrame(step);
+      const elapsedMs = now - this.last;
+      // In low-FX mode hold about 30 frames a second: a slow phone renders
+      // half the frames instead of falling behind on every one.
+      if (this.lowFx && elapsedMs < 28) return;
+      this.last = now;
+      const dt = Math.min(0.05, Math.max(0, elapsedMs / 1000));
+      try {
+        this.update(dt);
+        this.render();
+      } catch (err) {
+        // One bad frame must never stop the journey.
+        if (!this.loopErrorLogged) {
+          this.loopErrorLogged = true;
+          console.error('frame skipped:', err);
+        }
+      }
+      this.input.endFrame();
+      // Adapt to a phone that cannot keep up, instead of stuttering forever.
+      if (!this.lowFx) {
+        this.slowRun = elapsedMs > 22 ? this.slowRun + 1 : Math.max(0, this.slowRun - 1);
+        if (this.slowRun > 45) this.lowFx = true;
+      }
     };
     requestAnimationFrame(step);
   }
@@ -6167,7 +6214,7 @@ export class Game {
 
   // ---------------------------------------------------------------- particles
   spawn(p) {
-    if (this.particles.length > 520) return;
+    if (this.particles.length > (this.lowFx ? 200 : 520)) return;
     this.particles.push({
       x: 0, y: 0, vx: 0, vy: 0, grav: 0, drag: 1, size: 1,
       color: '#ffffff', life: 0, max: 1, alpha: 1, type: 'mote',
@@ -6491,8 +6538,13 @@ export class Game {
   }
 
   drawSky(g) {
-    const stops = SKY[this.level ? this.level.theme : 'forest'] || SKY.forest;
-    vgrad(g, 0, 0, W, H, stops, 2);
+    const theme = this.level ? this.level.theme : 'forest';
+    if (!this.skyCache || this.skyCache.theme !== theme) {
+      const c = makeCanvas(W, H);
+      vgrad(c.getContext('2d'), 0, 0, W, H, SKY[theme] || SKY.forest, 2);
+      this.skyCache = { theme, canvas: c };
+    }
+    g.drawImage(this.skyCache.canvas, 0, 0);
   }
 
   drawParallax(g) {
@@ -6503,6 +6555,7 @@ export class Game {
   }
 
   drawMist(g) {
+    if (this.lowFx) return;
     const m = MIST[this.level.theme] || MIST.forest;
     const t = this.time;
     g.save();
@@ -7974,7 +8027,7 @@ export class Game {
         g.globalAlpha = alpha * (p.type === 'firefly' ? 0.6 + 0.4 * Math.sin(this.time * 3 + p.phase) : 0.9);
         g.fillStyle = p.color;
         g.fillRect(Math.round(sx), Math.round(p.y), p.size, p.size);
-        if (p.type !== 'spark') {
+        if (p.type !== 'spark' && !this.lowFx) {
           g.globalAlpha = alpha * 0.22;
           g.fillRect(Math.round(sx) - 1, Math.round(p.y), p.size + 2, 1);
           g.fillRect(Math.round(sx), Math.round(p.y) - 1, 1, p.size + 2);
@@ -8029,6 +8082,7 @@ export class Game {
     g.restore();
 
     // guardians draw darkness around themselves: subtle desaturation pocket
+    if (this.lowFx) return;
     g.save();
     g.globalCompositeOperation = 'source-over';
     for (const gd of this.guardians) {
@@ -8044,26 +8098,28 @@ export class Game {
   }
 
   drawFogFront(g) {
-    const m = MIST[this.level.theme] || MIST.forest;
-    const grad = g.createLinearGradient(0, H - 54, 0, H);
-    grad.addColorStop(0, rgba(m.color, 0));
-    grad.addColorStop(1, rgba(m.color, m.alpha * 0.9));
-    g.fillStyle = grad;
-    g.fillRect(0, H - 54, W, 54);
+    const theme = this.level.theme;
+    if (!this.fogCache || this.fogCache.theme !== theme) {
+      const m = MIST[theme] || MIST.forest;
+      const c = makeCanvas(W, 54);
+      const cg = c.getContext('2d');
+      const grad = cg.createLinearGradient(0, 0, 0, 54);
+      grad.addColorStop(0, rgba(m.color, 0));
+      grad.addColorStop(1, rgba(m.color, m.alpha * 0.9));
+      cg.fillStyle = grad;
+      cg.fillRect(0, 0, W, 54);
+      this.fogCache = { theme, canvas: c };
+    }
+    g.drawImage(this.fogCache.canvas, 0, H - 54);
   }
 
   drawPost(g) {
     g.drawImage(this.vignette, 0, 0);
-    const grain = this.grain[Math.floor(this.time * 7) % this.grain.length];
+    if (this.lowFx) return;
+    const grain = this.grainFull[Math.floor(this.time * 7) % this.grainFull.length];
     g.save();
     g.globalAlpha = 0.03;
-    const ox = -Math.floor((this.time * 11) % 180);
-    const oy = -Math.floor((this.time * 7) % 150);
-    for (let ty = 0; ty < 3; ty++) {
-      for (let tx = 0; tx < 4; tx++) {
-        g.drawImage(grain, ox + tx * 180, oy + ty * 150);
-      }
-    }
+    g.drawImage(grain, 0, 0);
     g.restore();
     // a slow breathing darkness at the frame edges
     const pulse = 0.02 + Math.sin(this.time * 0.5) * 0.012;
