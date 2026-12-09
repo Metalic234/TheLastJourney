@@ -157,11 +157,25 @@ the two shadow knights and the brown one who held the last street, who is
 her third protector now.
 
 RED AND YELLOW WAIT AT THE GATE. The two who fled the last street are
-standing under it, and neither waits their turn this time: red closes and
-charges while yellow keeps her range and throws, both on their own clocks,
-with a bar each at the top of the screen. X splits her volley between the
-two and the three keepers fire over her shoulder. The gate is
-barred until both bars are empty; her ward still takes the first blow.
+standing under it, and neither waits their turn this time: red is stronger
+than anything on the roads and yellow keeps her range and throws, both on
+their own clocks, with a bar each at the top of the screen.
+
+Her X is the one way she fights here, and it is not hers alone. Every shard
+leaves her with a white halo, and that halo is the three keepers: one press
+is the girl and the ghosts together, and it hits harder than her hand alone.
+
+Red throws one big ball of fire instead of charging. It turns with her, so
+no step of hers gets away from it. The keepers answer with a pale ward held
+over her: the ball breaks on it and her breath drops by almost nothing. The
+ward flares white each time it takes the fire.
+
+The brown one does not wait for the others. While yellow is in sight it
+strikes at him on its own clock, a thick line of earth-light from behind her
+shoulder to the yellow bar.
+
+The gate is barred until both bars are empty; her own ward still takes the
+first blow.
 
 With both of them down the bars come off the gate and it opens. Walk into
 THE LAST GATE and the journey ends. There is nothing past it.

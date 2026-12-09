@@ -39,10 +39,21 @@ THE LAST STAGE — THE STONE GARDEN
   brown one who held the last street — he is her third protector now.
   All three trail behind her in a line, whichever way she turns.
 - RED AND YELLOW, BOTH AT ONCE. The two who fled the last street are
-  waiting under the gate, and neither waits their turn: red closes and
-  charges while yellow keeps her range and throws, each on her own clock
-  and each with a bar at the top of the screen. X shards and the three
-  keepers answer them; her ward takes the first blow.
+  waiting under the gate, and neither waits their turn: red is stronger
+  than anything on the roads and yellow keeps her range and throws, each
+  on her own clock and each with a bar at the top of the screen.
+- X IS THE GIRL AND THE GHOSTS. Her X is the one way she fights here.
+  Every shard leaves with a white halo, and that halo is the three
+  keepers: one press is girl and ghosts together, and it hits harder.
+- RED THROWS A BIG FIREBALL. It turns with her, so no step of hers gets
+  away from it. The keepers answer with a pale ward over her: the ball
+  breaks on it and her breath drops by almost nothing. The ward flares
+  white each time it takes the fire.
+- THE BROWN ONE FIGHTS YELLOW BY ITSELF. While yellow is in sight it
+  strikes him on its own clock, a thick line of earth-light from behind
+  her shoulder to the yellow bar.
+- HER OWN WARD TAKES THE FIRST BLOW. A bought ward still soaks the first
+  hit she takes.
 - THE LAST GATE OPENS. The gate is barred until both bars are empty. With
   both of them down the bars lift — walk into it and the journey ends.
   There is nothing after it.

@@ -3,6 +3,12 @@ THE LAST JOURNEY — Android Edition (v2.2.13)
 
 WHAT'S NEW IN v2.2.13
 ----------------------
+- THE LAST GATE IS A SIEGE. Red is the strong one now and throws one big
+  fireball that turns with her, so no step gets away from it. The three
+  keepers answer with a pale ward over her: the ball breaks on it and
+  almost nothing comes off her bar. X is the girl and the ghosts in one,
+  and every shard leaves a white halo. The brown keeper strikes yellow by
+  itself while yellow is in sight.
 - LOADING KEEPS THE ROAD. A saved road no longer hands back its dead or
   mends its keeper: fallen foes stay fallen, a boss keeps the wounds it
   had already taken, and the last gate stays as it was. The purse is not
@@ -37,10 +43,18 @@ THE LAST STAGE — THE STONE GARDEN
   brown one who held the last street — he is her third protector now.
   All three trail behind her in a line, whichever way she turns.
 - RED AND YELLOW, BOTH AT ONCE. The two who fled the last street are
-  waiting under the gate, and neither waits their turn: red closes and
-  charges while yellow keeps her range and throws, each on her own clock
-  with a bar at the top of the screen. X splits her volley between them
-  and the three keepers fire too; her ward takes the first blow.
+  waiting under the gate, and neither waits their turn: red is stronger
+  than anything on the roads and throws one big ball of fire, while
+  yellow keeps her range and throws, each on her own clock with a bar at
+  the top of the screen.
+- X IS THE GIRL AND THE GHOSTS. Every shard leaves with a white halo, and
+  that halo is the three keepers: one press hits harder than her hand
+  alone.
+- THE WARD TAKES THE FIRE. Red's fire turns with her, so she cannot dodge
+  it. The keepers' pale ring breaks the ball and her bar drops by almost
+  nothing, and the ring flares white each time.
+- THE BROWN ONE FIGHTS YELLOW. While yellow is in sight it strikes him on
+  its own clock, a line of earth-light from behind her shoulder.
 - THE LAST GATE OPENS. The gate is barred until both bars are empty; then
   the bars lift, and walking into THE LAST GATE ends the journey.
 - THE HANDS CHANGED SIDES. Steering is the right thumb's on every stage
@@ -133,8 +147,9 @@ WHAT'S NEW IN v2.2.12
   round stick with a moving knob, so all four ways and both diagonals are
   one gesture under the right thumb. JUMP hides there; RUN and SHARD stay.
 - RED AND YELLOW COME BACK. Both of them stand under the last gate and
-  fight at the same time: red charges, yellow throws, and each has her own
-  bar. X shards and the three keepers bring them down; the gate opens after.
+  fight at the same time: red throws a big fireball, yellow throws, and
+  each has her own bar. X shards and the three keepers bring them down;
+  the gate opens after.
 - THE SHOP ANSWERS BACK. A purchase flashes gold, shakes the window and
   throws a ring from the row; owned rows keep their colour, a lit pip, a
   diamond and an OWNED tag, and her wares show beside her breath bar.
@@ -522,7 +537,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.13, versionCode 35, package
+This build: versionName 2.2.13, versionCode 36, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH

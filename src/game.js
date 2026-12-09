@@ -2291,10 +2291,11 @@ export class Game {
       hero: null,
       bosses: [
         {
+          // Red is the strongest of them: more breath than anything on the
+          // roads, and it does not need to touch her to hurt her.
           kind: 'red', x: td.gate.x - 20, y: td.gate.y + td.gate.h + 46,
           home: [td.gate.x - 20, td.gate.y + td.gate.h + 46],
-          hp: 90, maxHp: 90, alive: true, cd: 2.2, windup: 0, dash: 0,
-          vx: 0, vy: 0, flash: 0,
+          hp: 240, maxHp: 240, alive: true, cd: 2.4, windup: 0, flash: 0,
         },
         {
           kind: 'yellow', x: td.gate.x + td.gate.w + 20, y: td.gate.y + td.gate.h + 34,
@@ -2304,6 +2305,12 @@ export class Game {
       ],
       shots: [],
       shards: [],
+      fireballs: [],
+      // how bright the keepers' ward is this moment, and the brown one's
+      // own attack on yellow
+      ward: 0,
+      brownCd: 1.2,
+      brownShot: null,
     };
 
     this.card = { numeral: td.numeral, title: td.name, t: 0, dur: 6.2 };
@@ -2474,6 +2481,11 @@ export class Game {
     if (!hero) return;
     hero.hurt = Math.max(0, hero.hurt - dt * 2.2);
     hero.invuln = Math.max(0, hero.invuln - dt);
+    gf.ward = Math.max(0, gf.ward - dt * 2);
+    if (gf.brownShot) {
+      gf.brownShot.t -= dt;
+      if (gf.brownShot.t <= 0) gf.brownShot = null;
+    }
     if (gf.down > 0) return;
 
     const alive = gf.bosses.filter((b) => b.alive);
@@ -2484,24 +2496,26 @@ export class Game {
       const dist = Math.max(1, Math.hypot(dx, dy));
 
       if (b.kind === 'red') {
-        // Red closes, plants her feet, then charges through the spot she chose.
-        if (b.dash > 0) {
-          b.dash -= dt;
-          b.x = clamp(b.x + b.vx * dt, 12, td.w - 12);
-          b.y = clamp(b.y + b.vy * dt, 20, td.h - 12);
-          if (Math.hypot(p.x - b.x, p.y - b.y) < 22) this.hurtGarden(13);
-          if (b.dash <= 0) b.cd = 1.8 + Math.random() * 0.6;
-        } else if (b.windup > 0) {
+        // Red gathers one big ball of fire, then throws it. It follows her:
+        // no step of hers is fast enough, and there is nothing to step past.
+        // The keepers take it on the ward instead.
+        if (b.windup > 0) {
           b.windup -= dt;
           if (b.windup <= 0) {
-            b.vx = (dx / dist) * 250;
-            b.vy = (dy / dist) * 250;
-            b.dash = 0.42;
+            gf.fireballs.push({ x: b.x, y: b.y - 26, vx: 0, vy: 0, life: 0 });
+            b.cd = 2.4 + Math.random() * 0.5;
             this.audio.play('blast');
           }
         } else {
+          // it keeps its distance, and plants itself to cast
+          if (dist > 190) {
+            b.x += (dx / dist) * 32 * dt;
+            b.y += (dy / dist) * 32 * dt;
+            b.x = clamp(b.x, 20, td.w - 20);
+            b.y = clamp(b.y, 28, td.h - 16);
+          }
           b.cd -= dt;
-          if (b.cd <= 0) b.windup = 0.55;
+          if (b.cd <= 0) b.windup = 0.85;
         }
       } else {
         // Yellow keeps her distance and throws while red is still coming.
@@ -2552,6 +2566,8 @@ export class Game {
         const sdx = t.x - sx;
         const sdy = (t.y - 16) - sy;
         const a = Math.atan2(sdy, sdx) + i * 0.06;
+        // One press is the girl and the three of them together; the white
+        // halo on the shard is the ghosts' share of it.
         gf.shards.push({
           x: sx, y: sy,
           vx: Math.cos(a) * 252, vy: Math.sin(a) * 252,
@@ -2575,7 +2591,7 @@ export class Game {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       if (Math.hypot(tx - s.x, ty - s.y) < 13) {
-        this.damageGardenBoss(t, 2.4);
+        this.damageGardenBoss(t, 3.2);
         continue;
       }
       flying.push(s);
@@ -2593,6 +2609,8 @@ export class Game {
       const shotAt = healthiest || aimAt;
       if (shotAt && shotAt.alive) {
         for (const k of this.gardenKeepers) {
+          // the brown one has its own quarrel with yellow: see below
+          if (k.form === 'brown') continue;
           for (let i = 0; i < 7; i++) {
             const u = i / 6;
             this.spawn({
@@ -2609,6 +2627,52 @@ export class Game {
         this.audio.play('whisper');
       }
     }
+
+    // The brown one does not wait for the others. While yellow is in sight it
+    // turns on him by itself: the keeper of the last street, on her side now.
+    const brown = this.gardenKeepers.find((k) => k.form === 'brown');
+    const yellow = gf.bosses.find((b) => b.kind === 'yellow' && b.alive);
+    gf.brownCd -= dt;
+    if (brown && yellow && this.onScreen(yellow.x, yellow.y, 16) && gf.brownCd <= 0) {
+      gf.brownCd = 0.6;
+      for (let i = 0; i <= 8; i++) {
+        const u = i / 8;
+        this.spawn({
+          type: 'spark',
+          x: lerp(brown.x, yellow.x, u),
+          y: lerp(brown.y - 14, yellow.y - 16, u),
+          vx: 0, vy: 0, size: 1,
+          color: i % 2 ? '#ffe9c8' : '#e0a868',
+          max: 0.24, drag: 0.9,
+        });
+      }
+      gf.brownShot = {
+        t: 0.2, x0: brown.x, y0: brown.y - 14, x1: yellow.x, y1: yellow.y - 16,
+      };
+      this.damageGardenBoss(yellow, 1.7);
+      this.audio.play('elecCast');
+    }
+
+    // The big fireballs. They turn with her, so the only answer is the ward.
+    const balls = [];
+    for (const f of gf.fireballs) {
+      f.life += dt;
+      const bx = p.x - f.x;
+      const by = (p.y - 10) - f.y;
+      const bd = Math.max(1, Math.hypot(bx, by));
+      const speed = Math.min(158, 54 + f.life * 96);
+      f.vx = lerp(f.vx, (bx / bd) * speed, Math.min(1, dt * 3.2));
+      f.vy = lerp(f.vy, (by / bd) * speed, Math.min(1, dt * 3.2));
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      if (Math.hypot(p.x - f.x, (p.y - 10) - f.y) < 18) {
+        this.blockGardenFire(f);
+        continue;
+      }
+      if (f.life > 6) continue;
+      balls.push(f);
+    }
+    gf.fireballs = balls;
 
     // What yellow throws, and what it costs to stand in it.
     const shots = [];
@@ -2671,6 +2735,43 @@ export class Game {
     }
   }
 
+  // Is that point inside the window she is looking through? The brown keeper
+  // only strikes yellow while yellow can be seen.
+  onScreen(x, y, pad = 0) {
+    const c = this.cam || { x: 0, y: 0 };
+    return x > c.x - pad && x < c.x + W + pad
+      && y > c.y - pad && y < c.y + H + pad;
+  }
+
+  // The three of them stand between her and the fire. What reaches her is
+  // almost nothing: the ward takes the ball, and she loses a little breath.
+  blockGardenFire(f) {
+    const gf = this.gardenFight;
+    if (!gf || !gf.hero || gf.down > 0 || gf.cleared) return;
+    const hero = gf.hero;
+    const p = this.player;
+    gf.ward = 1;
+    hero.hp = Math.max(0, hero.hp - 1);
+    this.lifeHP = hero.hp;
+    hero.hurt = 0.6;
+    gf.hurt = 0.8;
+    this.audio.play('hurt');
+    for (let i = 0; i < 22; i++) {
+      const a = Math.random() * TAU;
+      const sp = 20 + Math.random() * 60;
+      this.spawn({
+        type: 'spark', x: f.x, y: f.y,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 8,
+        size: 1, color: i % 3 ? '#ffffff' : '#ffb066',
+        max: 0.5, grav: 20, drag: 0.95,
+      });
+    }
+    if (hero.hp <= 0) {
+      gf.down = 1.7;
+      this.audio.play('whisper');
+    }
+  }
+
   damageGardenBoss(boss, amount) {
     const gf = this.gardenFight;
     if (!gf || !boss.alive) return;
@@ -2707,6 +2808,8 @@ export class Game {
       gf.banner = 4.2;
       gf.shots.length = 0;
       gf.shards.length = 0;
+      gf.fireballs.length = 0;
+      gf.brownShot = null;
       this.audio.play('power');
     }
   }
@@ -8218,17 +8321,30 @@ export class Game {
     disc(g, 0, 0, 15, 'rgba(18,10,6,0.45)');
     g.restore();
     if (b.windup > 0) {
-      // the mark they are about to put on the ground
-      const pulse = 0.4 + Math.sin(this.time * 18) * 0.18;
-      g.save();
-      g.translate(x, y + 1);
-      g.scale(1, 0.42);
-      g.strokeStyle = rgba(color, 0.4 + pulse * 0.4);
-      g.lineWidth = 2;
-      g.beginPath();
-      g.arc(0, 0, 30, 0, TAU);
-      g.stroke();
-      g.restore();
+      if (red) {
+        // the ball of fire gathering over red, growing until it is thrown
+        const grow = 1 - clamp(b.windup / 0.85, 0, 1);
+        const r = 5 + grow * 11;
+        g.save();
+        g.globalCompositeOperation = 'lighter';
+        glow(g, x, y - 34, r + 12, '#ff7a3a', 0.5);
+        glow(g, x, y - 34, r * 0.7, '#fff0c0', 0.7);
+        g.restore();
+        disc(g, x, y - 34, r * 0.6, 'rgba(255,110,40,0.9)');
+        disc(g, x - r * 0.15, y - 36, r * 0.26, '#fff4d0');
+      } else {
+        // the mark they are about to put on the ground
+        const pulse = 0.4 + Math.sin(this.time * 18) * 0.18;
+        g.save();
+        g.translate(x, y + 1);
+        g.scale(1, 0.42);
+        g.strokeStyle = rgba(color, 0.4 + pulse * 0.4);
+        g.lineWidth = 2;
+        g.beginPath();
+        g.arc(0, 0, 30, 0, TAU);
+        g.stroke();
+        g.restore();
+      }
     }
     g.save();
     g.globalAlpha = b.flash > 0 ? 0.86 : 1;
@@ -8259,11 +8375,43 @@ export class Game {
       g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
     }
     for (const s of gf.shards) {
+      // Her X, and the three of them in it: the white halo is the ghosts'.
       const x = s.x - cx;
       const y = s.y - cy;
-      glow(g, x, y, 7, '#cfeaff', 0.4);
+      glow(g, x, y, 13, '#ffffff', 0.5);
+      glow(g, x, y, 6, '#dfe9ff', 0.85);
       g.fillStyle = '#ffffff';
-      g.fillRect(Math.round(x), Math.round(y), 2, 2);
+      g.fillRect(Math.round(x) - 1, Math.round(y) - 1, 3, 3);
+      g.fillStyle = 'rgba(255,255,255,0.55)';
+      g.fillRect(Math.round(x) - 4, Math.round(y), 9, 1);
+    }
+    if (gf.brownShot) {
+      // the brown keeper's strike, from behind her shoulder onto yellow
+      const s = gf.brownShot;
+      const a = clamp(s.t / 0.2, 0, 1);
+      g.strokeStyle = rgba('#f0be82', 0.8 * a);
+      g.lineWidth = 3;
+      g.beginPath();
+      g.moveTo(s.x0 - cx, s.y0 - cy);
+      g.lineTo(s.x1 - cx, s.y1 - cy);
+      g.stroke();
+      g.strokeStyle = rgba('#ffffff', 0.8 * a);
+      g.lineWidth = 1;
+      g.beginPath();
+      g.moveTo(s.x0 - cx, s.y0 - cy);
+      g.lineTo(s.x1 - cx, s.y1 - cy);
+      g.stroke();
+    }
+    for (const f of gf.fireballs) {
+      // the big fire: too large to step past, and it follows her
+      const x = f.x - cx;
+      const y = f.y - cy;
+      const lick = Math.sin(this.time * 24 + f.life * 9) * 2;
+      glow(g, x, y, 30, '#ff6a2a', 0.5);
+      glow(g, x, y, 14, '#ffd9a0', 0.6);
+      disc(g, x, y, 10 + lick * 0.3, '#ff7a2a');
+      disc(g, x - 2, y - 2, 6, '#fff0c0');
+      disc(g, x + 3, y + 2, 3, '#ff4a10');
     }
     g.restore();
   }
@@ -8319,7 +8467,7 @@ export class Game {
         scale: 1, spacing: 2, shadow: '#000000',
       });
       if (!gf.cleared) {
-        drawText(g, 'X SHARDS   KEEP MOVING   THE KEEPERS FIRE WITH HER', W / 2, 56, {
+        drawText(g, 'X SHARDS - GIRL AND GHOSTS TOGETHER', W / 2, 56, {
           align: 'center', color: rgba('#e8dcc8', a * 0.8), scale: 1, spacing: 1, shadow: '#000000',
         });
       }
@@ -8435,6 +8583,24 @@ export class Game {
     if (p.facing < 0) g.scale(-1, 1);
     g.drawImage(sprite, -6, -19);
     g.restore();
+
+    // the keepers' ward: a pale dome held over her, bright when it takes fire
+    const gf = this.gardenFight;
+    if (gf && gf.started && !gf.cleared) {
+      const hit = clamp(gf.ward, 0, 1);
+      g.save();
+      g.globalAlpha = 0.45 + hit * 0.55;
+      g.strokeStyle = hit > 0 ? '#ffffff' : 'rgba(198,220,255,0.4)';
+      g.lineWidth = hit > 0 ? 2 : 1;
+      g.beginPath();
+      g.ellipse(x, y - 10, 15 + hit * 8, 17 + hit * 5, 0, 0, TAU);
+      g.stroke();
+      if (hit > 0) {
+        g.globalCompositeOperation = 'lighter';
+        glow(g, x, y - 12, 26, '#dfeaff', 0.45 * hit);
+      }
+      g.restore();
+    }
   }
 
   drawGardenKeeper(g, k, cx, cy) {

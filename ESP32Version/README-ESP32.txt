@@ -415,12 +415,23 @@ Goddess and the brown one who held the last street, who is her third
 protector now.
 
 RED AND YELLOW ARE WAITING AT THE GATE. The two who fled the last street
-stand under it together, and this time neither waits their turn: red
-closes and charges while yellow keeps her range and throws, both on their
-own clocks, each with a bar at the top of the screen. Her X fires itself,
-alternating between the two, and the three keepers fire with it. The gate is
-barred until both are down; her ward still takes the first blow. Then the
-bars lift, and walking into the gate ends the run.
+stand under it together, and this time neither waits their turn: red is
+stronger than anything on the roads and throws one big ball of fire, while
+yellow keeps her range and throws, both on their own clocks, each with a
+bar at the top of the screen.
+
+Her X fires itself, and it is not hers alone: every shard leaves with a
+white halo, and that halo is the three keepers. Red's fire turns with her,
+so no step of hers outruns it. The keepers answer with a pale ring of ward
+over her: the ball breaks on it and costs her no heart at all, and the ring
+flares white each time.
+
+The brown one does not wait for the others. While yellow is in sight it
+strikes him on its own clock, a dotted line of earth-light from behind her
+shoulder to the yellow bar.
+
+The gate is barred until both are down; her bought ward still takes the
+first blow. Then the bars lift, and walking into the gate ends the run.
 
 FILES
 -----

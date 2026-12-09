@@ -160,7 +160,8 @@ static void garden_check(void) {
   souls = game_souls();
   x = (int)(game_player_x() + 0.5f);
   y = (int)(game_test_player_y() + 0.5f);
-  check(hp0 + hp1 < 80, "both are already hurt");
+  /* red starts with 60 breath and yellow with 40: both must be under it */
+  check(hp0 < 60 && hp1 < 40, "both are already hurt");
 
   check(game_save_now() == 1, "the garden is kept");
 

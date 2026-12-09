@@ -43,7 +43,8 @@ static int td_kf[3];
 static float td_kanim[3];
 
 /* Red and yellow ran from the last street. They wait at the last gate, and
- * this time neither waits their turn: red charges while yellow throws. */
+ * this time neither waits their turn: red throws one big ball of fire while
+ * yellow keeps her range and throws. */
 typedef struct {
   float x, y, hp, max_hp;
   float cd, windup, dash, vx, vy, flash;
@@ -62,6 +63,8 @@ static int td_fight;       /* 0 waiting, 1 both up, 2 both down */
 static float td_invuln, td_hurt_t, td_down_t;
 static float td_shard_cd, td_bolt_cd;
 static int td_shard_turn;
+/* the keepers' ward over her, and the brown one's own quarrel with yellow */
+static float td_ward, td_brown_cd, td_brown_t;
 
 static uint16_t fb[W * H];
 
@@ -614,9 +617,13 @@ static void td_enter(void) {
   td_down_t = 0.0f;
   td_shard_cd = 0.4f;
   td_bolt_cd = 0.9f;
+  td_ward = 0.0f;
+  td_brown_cd = 1.2f;
+  td_brown_t = 0.0f;
   for (i = 0; i < 2; i++) {
     td_boss[i].hp = 0.0f;
-    td_boss[i].max_hp = 40.0f;
+    /* red is the strong one: more than anything on the roads */
+    td_boss[i].max_hp = i ? 40.0f : 60.0f;
     td_boss[i].flash = 0.0f;
   }
   for (i = 0; i < TD_SHOTS; i++) td_shot[i].live = 0;
@@ -645,6 +652,17 @@ static void td_fight_begin(void) {
     td_boss[i].vy = 0.0f;
     td_boss[i].flash = 0.0f;
   }
+  td_ward = 0.0f;
+  td_brown_cd = 1.2f;
+  td_brown_t = 0.0f;
+}
+
+/* The three of them stand between her and the fire. The ward takes the ball,
+ * so a hit that big costs her nothing at all: three hearts cannot pay for it. */
+static void td_block_fire(void) {
+  if (td_fight == 2 || td_down_t > 0.0f) return;
+  td_ward = 1.0f;
+  td_hurt_t = 0.6f;
 }
 
 /* One blow is one heart. Her ward still takes the first of them. */
@@ -702,10 +720,12 @@ static void td_fire_shard(void) {
 }
 
 static void td_update_fight(float dt) {
-  int i;
+  int i, k;
   float gx = td_gate_x, gy = td_gate_y + 52.0f;
   if (td_invuln > 0.0f) td_invuln -= dt;
   if (td_hurt_t > 0.0f) td_hurt_t -= dt * 2.4f;
+  if (td_ward > 0.0f) td_ward -= dt * 2.0f;
+  if (td_brown_t > 0.0f) td_brown_t -= dt;
 
   for (i = 0; i < 2; i++) {
     TdBoss *b = &td_boss[i];
@@ -718,23 +738,32 @@ static void td_update_fight(float dt) {
     if (d < 1.0f) d = 1.0f;
 
     if (i == 0) {
-      /* Red plants her feet, then charges through the spot she picked. */
-      if (b->dash > 0.0f) {
-        b->dash -= dt;
-        b->x = clampf(b->x + b->vx * dt, 12.0f, TD_W - 12.0f);
-        b->y = clampf(b->y + b->vy * dt, 26.0f, TD_H - 10.0f);
-        if (hypotf(p.x - b->x, p.y - b->y) < 18.0f) td_hurt();
-        if (b->dash <= 0.0f) b->cd = 2.2f;
-      } else if (b->windup > 0.0f) {
+      /* Red gathers one big ball of fire and throws it. It turns with her,
+       * so no step of hers outruns it: the keepers take it on the ward. */
+      if (b->windup > 0.0f) {
         b->windup -= dt;
         if (b->windup <= 0.0f) {
-          b->vx = dx / d * 230.0f;
-          b->vy = dy / d * 230.0f;
-          b->dash = 0.4f;
+          for (k = 0; k < TD_SHOTS; k++) {
+            TdShot *s = &td_shot[k];
+            if (s->live) continue;
+            s->x = b->x;
+            s->y = b->y - 20.0f;
+            s->vx = 0.0f;
+            s->vy = 0.0f;
+            s->life = 6.0f;
+            s->kind = 2;
+            s->live = 1;
+            break;
+          }
+          b->cd = 3.2f;
         }
       } else {
+        if (d > 150.0f) {
+          b->x = clampf(b->x + dx / d * 26.0f * dt, 20.0f, TD_W - 20.0f);
+          b->y = clampf(b->y + dy / d * 26.0f * dt, 30.0f, TD_H - 10.0f);
+        }
         b->cd -= dt;
-        if (b->cd <= 0.0f) b->windup = 0.55f;
+        if (b->cd <= 0.0f) b->windup = 0.9f;
       }
     } else {
       /* Yellow keeps her range and throws while red is still coming. */
@@ -800,6 +829,19 @@ static void td_update_fight(float dt) {
     if (pick >= 0) td_boss_damage(&td_boss[pick], 2.4f);
   }
 
+  /* The brown one fights yellow by itself. While yellow is in sight it
+   * strikes him on its own clock, from behind her shoulder. */
+  td_brown_cd -= dt;
+  if (td_boss[1].hp > 0.0f && td_brown_cd <= 0.0f) {
+    float sx = td_boss[1].x - td_camx;
+    float sy = td_boss[1].y - td_camy;
+    if (sx > -16.0f && sx < W + 16.0f && sy > -20.0f && sy < H + 20.0f) {
+      td_brown_cd = 0.7f;
+      td_brown_t = 0.2f;
+      td_boss_damage(&td_boss[1], 1.4f);
+    }
+  }
+
   for (i = 0; i < TD_SHOTS; i++) {
     TdShot *s = &td_shot[i];
     if (!s->live) continue;
@@ -811,6 +853,20 @@ static void td_update_fight(float dt) {
       if (hypotf(s->x - p.x, s->y - (p.y - 8.0f)) < 9.0f) {
         s->live = 0;
         td_hurt();
+      }
+    } else if (s->kind == 2) {
+      /* the big fire: it turns with her, and the ward meets it */
+      float bx = p.x - s->x, by = (p.y - 10.0f) - s->y;
+      float bd = sqrtf(bx * bx + by * by);
+      float sp = 50.0f + (6.0f - s->life) * 22.0f;
+      if (bd < 1.0f) bd = 1.0f;
+      if (sp > 118.0f) sp = 118.0f;
+      s->vx += (bx / bd * sp - s->vx) * clampf(dt * 3.0f, 0.0f, 1.0f);
+      s->vy += (by / bd * sp - s->vy) * clampf(dt * 3.0f, 0.0f, 1.0f);
+      if (bd < 10.0f) {
+        s->live = 0;
+        td_block_fire();
+        continue;
       }
     } else {
       int t, found = -1;
@@ -2192,6 +2248,15 @@ static void td_draw_girl(void) {
   rect(x - 3 + p.facing, y - 13, 3, 2, to565(0xB03A3A));
   rect(x - 2, y - 6 + step, 2, 6 - step, to565(0x2A2438));
   rect(x + 1, y - 6 + (1 - step), 2, 6 - (1 - step), to565(0x2A2438));
+  /* the keepers' ward: a pale ring, bright when it takes the fire */
+  if (td_fight == 1 && td_ward > 0.0f) {
+    int a;
+    for (a = 0; a < 16; a++) {
+      int rx = (int)(cosf((float)a * 0.3927f) * 10.0f);
+      int ry = (int)(sinf((float)a * 0.3927f) * 11.0f);
+      px(x + rx, y - 9 + ry, to565(0xFFFFFF));
+    }
+  }
 }
 
 /* Red and yellow, at the last gate. Flat sprites, a shadow, and an aura that
@@ -2206,12 +2271,20 @@ static void td_draw_boss(int i) {
   if (b->hp <= 0.0f) return;
   disc(x, y + 1, 12, to565(0x2A1810));
   if (b->windup > 0.0f) {
-    /* the mark on the ground before the blow lands */
-    for (k = 0; k < 12; k++) {
-      int a = k * 30;
-      int rx = (int)(cosf(a * 0.01745f) * 24.0f);
-      int ry = (int)(sinf(a * 0.01745f) * 10.0f);
-      px(x + rx, y + ry, body);
+    if (i == 0) {
+      /* the ball of fire gathering over red, growing until it is thrown */
+      int r = 2 + (int)((1.0f - clampf(b->windup / 0.9f, 0.0f, 1.0f)) * 4.0f);
+      disc(x, y - 40, r + 2, to565(0xFF6A2A));
+      disc(x, y - 40, r, to565(0xFFB055));
+      disc(x - 1, y - 41, r / 2 + 1, to565(0xFFF0C0));
+    } else {
+      /* the mark on the ground before the blow lands */
+      for (k = 0; k < 12; k++) {
+        int a = k * 30;
+        int rx = (int)(cosf(a * 0.01745f) * 24.0f);
+        int ry = (int)(sinf(a * 0.01745f) * 10.0f);
+        px(x + rx, y + ry, body);
+      }
     }
   }
   /* the long coat, the shoulders, the pale head and a late crown of hair */
@@ -2238,9 +2311,27 @@ static void td_draw_shots(void) {
     if (s->kind == 0) {
       disc(x, y, 2, to565(0xFFD166));
       px(x, y, to565(0xFFF2C0));
-    } else {
+    } else if (s->kind == 1) {
+      /* Her X, and the three of them in it: the white halo is the ghosts' */
+      disc(x, y, 3, to565(0xD8E4FF));
+      disc(x, y, 2, to565(0xFFFFFF));
       px(x, y, to565(0xFFFFFF));
-      px(x + 1, y, to565(0xCFEAFF));
+    } else {
+      /* the big fire: too large to step past */
+      disc(x, y, 7, to565(0xFF6A2A));
+      disc(x, y, 5, to565(0xFFB055));
+      disc(x - 1, y - 1, 2, to565(0xFFF0C0));
+    }
+  }
+  /* the brown keeper's strike, from behind her shoulder onto yellow */
+  if (td_fight == 1 && td_brown_t > 0.0f && td_boss[1].hp > 0.0f) {
+    float x0 = td_kx[2] - td_camx, y0 = td_ky[2] - 14.0f - td_camy;
+    float x1 = td_boss[1].x - td_camx, y1 = td_boss[1].y - 16.0f - td_camy;
+    int n;
+    for (n = 1; n < 12; n++) {
+      float u = (float)n / 12.0f;
+      px((int)(x0 + (x1 - x0) * u), (int)(y0 + (y1 - y0) * u),
+         to565(n & 1 ? 0xFFE9C8 : 0xE0A868));
     }
   }
 }
