@@ -46,6 +46,20 @@ function readSave() {
   }
 }
 
+// The quality setting: AUTO lets the game decide, LOW and HIGH are chosen by
+// hand. It is kept apart from a road, so it survives a new journey.
+const QUALITY_KEY = 'thelastjourney.quality.v1';
+function readQuality() {
+  try {
+    const q = localStorage.getItem(QUALITY_KEY);
+    if (q === 'low' || q === 'high' || q === 'auto') return q;
+  } catch (e) { /* no store: the default is fine */ }
+  return 'auto';
+}
+function saveQuality(q) {
+  try { localStorage.setItem(QUALITY_KEY, q); } catch (e) { /* ignore */ }
+}
+
 // Her bar runs purple at full, then down through blue, green, yellow and
 // orange to red. At nothing there is no colour left at all: it is black.
 function healthColor(frac) {
@@ -385,6 +399,11 @@ export class Game {
     this.shop = null;
     this.shopNear = false;
     this.shopGiven = false;
+    // The brown and blue pickups of the first road, and the ride they unlock.
+    this.stageItems = [];
+    this.rideTokens = { ride: false, fly: false };
+    this.ride = null;
+    this.pickup = null;
     this.dashT = 0;
     this.dashCd = 0;
     this.memorySurge = null;
@@ -425,7 +444,10 @@ export class Game {
     this.fogCache = null;
     // Weak phones (small RAM, or a measured slow frame time) get fewer
     // full-screen effects and a steady 30 frames a second.
-    this.lowFx = detectWeakPhone();
+    this.quality = readQuality();
+    this.autoLow = false;
+    this.lowFx = this.quality === 'low'
+      || (this.quality === 'auto' && detectWeakPhone());
     this.slowRun = 0;
     this.loopErrorLogged = false;
     this.lastStepAt = 0;
@@ -500,10 +522,19 @@ export class Game {
     this.audio.applyBiome(this.moodBiome());
     this.showCard(this.level);
     if (this.level.hostile) this.initWilds();
-    // The soul peddler is already set up where every road begins, and the
-    // purse for this road is filled before she takes a step.
-    this.openStall(this.level.spawnX + 66);
+    // The first road has no stall: the peddler waits where the road splits.
+    this.openStallIfLater(index);
     this.openSoulPurse(this.level);
+    this.ride = null;
+    this.rideTokens = { ride: false, fly: false };
+    this.pickup = null;
+    // The first road hides three gifts: brown and blue open the ghost ride,
+    // and green fills her whole life bar.
+    this.stageItems = index === 0 ? [
+      { id: 'brown', x: 1180, color: '#b07a4a' },
+      { id: 'blue', x: 1224, color: '#7fb8ff' },
+      { id: 'green', x: 2480, color: '#7fe0a4' },
+    ].map((it) => ({ ...it, y: groundAt(this.level, it.x) - 16, taken: false })) : [];
   }
 
   showCard(level) {
@@ -615,6 +646,22 @@ export class Game {
   resumeRoad() {
     this.paused = false;
     this.audio.play('whisper');
+  }
+
+  qualityLabel() {
+    return this.quality === 'low' ? 'LOW' : this.quality === 'high' ? 'HIGH' : 'AUTO';
+  }
+
+  // AUTO -> LOW -> HIGH -> AUTO. LOW removes the heavy effects and holds about
+  // 30 frames a second; HIGH always draws everything.
+  cycleQuality() {
+    const order = ['auto', 'low', 'high'];
+    this.quality = order[(order.indexOf(this.quality) + 1) % order.length];
+    saveQuality(this.quality);
+    this.lowFx = this.quality === 'low'
+      || (this.quality === 'auto' && (this.autoLow || detectWeakPhone()));
+    this.notice(`QUALITY ${this.qualityLabel()}`);
+    this.audio.play('step');
   }
 
   toggleSound() {
@@ -741,6 +788,7 @@ export class Game {
     if (this.menuPage === 'options') {
       return [
         { id: 'sound', label: 'SOUND', value: this.audio.muted ? 'OFF' : 'ON' },
+        { id: 'quality', label: 'QUALITY', value: this.qualityLabel() },
         { id: 'dev', label: 'DEVELOPER MODE', value: this.devMode ? 'ON' : 'OFF' },
         ...(this.devMode ? [{ id: 'stages', label: 'STAGE SELECT', value: 'OPEN' }] : []),
         { id: 'back', label: 'BACK' },
@@ -919,6 +967,9 @@ export class Game {
         break;
       case 'sound':
         this.toggleSound();
+        break;
+      case 'quality':
+        this.cycleQuality();
         break;
       case 'dev':
         if (this.devMode) {
@@ -1320,9 +1371,13 @@ export class Game {
       }
       this.input.endFrame();
       // Adapt to a phone that cannot keep up, instead of stuttering forever.
-      if (!this.lowFx) {
+      // Only AUTO does this: a hand-picked LOW or HIGH stays where it is put.
+      if (this.quality === 'auto' && !this.lowFx) {
         this.slowRun = elapsedMs > 22 ? this.slowRun + 1 : Math.max(0, this.slowRun - 1);
-        if (this.slowRun > 45) this.lowFx = true;
+        if (this.slowRun > 45) {
+          this.lowFx = true;
+          this.autoLow = true;
+        }
       }
     };
     requestAnimationFrame(step);
@@ -1333,6 +1388,10 @@ export class Game {
     if (this.memorySurge) {
       this.memorySurge.t += dt;
       if (this.memorySurge.t > 1.6) this.memorySurge = null;
+    }
+    if (this.pickup) {
+      this.pickup.t += dt;
+      if (this.pickup.t > 3.4) this.pickup = null;
     }
     for (const pop of this.soulPops) pop.t += dt;
     this.soulPops = this.soulPops.filter((pop) => pop.t < 1.1);
@@ -1432,6 +1491,13 @@ export class Game {
       this.updateParticles(dt);
       return;
     }
+    if (this.input.consume('ride')) this.startGhostRide('ride');
+    if (this.input.consume('fly')) this.startGhostRide('fly');
+    if (this.ride) {
+      this.updateGhostRide(dt);
+      this.updateParticles(dt);
+      return;
+    }
     this.updatePlayer(dt);
     if (this.combat) {
       this.updateWilds(dt);
@@ -1511,7 +1577,7 @@ export class Game {
           p.airJump = true;
           this.audio.play('jump');
           this.puff(p.x, p.y, 3, 0.6);
-        } else if (this.powers.has('leap') && p.airJump) {
+        } else if ((this.devMode || this.powers.has('leap')) && p.airJump) {
           // VERDANT LEAP — a second step taken on nothing at all
           p.vy = -JUMP * 0.94;
           p.airJump = false;
@@ -1533,7 +1599,7 @@ export class Game {
           }
         }
       }
-      if (this.powers.has('dash') && this.dashCd <= 0 && this.input.consume('dash')) {
+      if ((this.devMode || this.powers.has('dash')) && this.dashCd <= 0 && this.input.consume('dash')) {
         // EMBER DASH — a short burst forward, on the ground or in the air
         this.dashT = DASH_TIME;
         this.dashCd = DASH_COOLDOWN;
@@ -1577,10 +1643,11 @@ export class Game {
     else p.vx = 0;
     p.x = clamp(p.x, 8, level.width - 8);
 
-    p.vy = this.powers.has('glide') && !p.onGround && p.vy > 0 && this.input.down('up') && canControl
+    const glides = this.devMode || this.powers.has('glide');
+    p.vy = glides && !p.onGround && p.vy > 0 && this.input.down('up') && canControl
       ? Math.min(p.vy + GRAV * 0.2 * dt, 62)
       : Math.min(p.vy + GRAV * dt, MAXFALL);
-    if (this.powers.has('glide') && !p.onGround && p.vy > 0 && p.vy < 64 && canControl && Math.random() < dt * 22) {
+    if (glides && !p.onGround && p.vy > 0 && p.vy < 64 && canControl && Math.random() < dt * 22) {
       this.spawn({
         type: 'mote',
         x: p.x + (Math.random() - 0.5) * 10,
@@ -1718,6 +1785,7 @@ export class Game {
   // ---------------------------------------------------------------- memories
   updateInteraction() {
     if (this.frozen) return;
+    this.checkStageItems();
     const p = this.player;
     let best = null;
     let bestD = 30;
@@ -1746,6 +1814,176 @@ export class Game {
       if (this.input.consume('interact')) this.collect(best);
       return;
     }
+  }
+
+  // The three gifts of the first road. Brown and blue are kept until she
+  // presses their button, then the button goes; green is spent at once.
+  checkStageItems() {
+    const p = this.player;
+    for (const it of this.stageItems) {
+      if (it.taken) continue;
+      if (Math.abs(it.x - p.x) < 14 && Math.abs(it.y - (p.y - 9)) < 28) {
+        this.collectStageItem(it);
+      }
+    }
+  }
+
+  collectStageItem(it) {
+    it.taken = true;
+    this.audio.play('memory');
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * TAU;
+      const sp = 14 + Math.random() * 40;
+      this.spawn({
+        type: 'spark',
+        x: it.x,
+        y: it.y,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp - 12,
+        size: 1,
+        color: i % 3 ? it.color : '#ffffff',
+        max: 0.7 + Math.random() * 0.8,
+        grav: 18,
+        drag: 0.96,
+      });
+    }
+    if (it.id === 'brown') {
+      this.rideTokens.ride = true;
+      this.pickup = { text: 'K  SIT ABOVE THE GHOSTS', color: it.color, t: 0 };
+    } else if (it.id === 'blue') {
+      this.rideTokens.fly = true;
+      this.pickup = { text: 'F  FLY WITH THE GHOSTS', color: it.color, t: 0 };
+    } else {
+      this.fillHerLife();
+      this.pickup = { text: 'HER LIFE IS WHOLE', color: it.color, t: 0 };
+    }
+  }
+
+  fillHerLife() {
+    if (this.combat) this.combat.hp = this.combat.max;
+    if (this.bossBattle) this.bossBattle.hero.hp = this.bossBattle.hero.max;
+    if (this.gardenFight && this.gardenFight.hero) {
+      this.gardenFight.hero.hp = this.gardenFight.hero.max;
+    }
+    this.lifeHP = this.lifeMax;
+  }
+
+  // ------------------------------------------------------- the ghost ride
+  // Brown puts her above the ghosts: they speed along the road and strike
+  // every bot ahead, and no blow reaches her. Blue lifts them into the air.
+  startGhostRide(mode) {
+    if (this.ride || this.mode !== 'play' || this.frozen) return;
+    if (mode === 'ride' && !this.rideTokens.ride) return;
+    if (mode === 'fly' && !this.rideTokens.fly) return;
+    // One use each: both temporary buttons are gone once either is pressed.
+    this.rideTokens = { ride: false, fly: false };
+    this.ride = { mode, t: 0, laserCd: 0 };
+    this.pickup = null;
+    // The lead ghost comes back for her, so the ride starts where she stands
+    // instead of hauling her back to where the ghosts were following.
+    const lead = this.guardians[0];
+    if (lead) {
+      lead.x = this.player.x;
+      lead.y = groundAt(this.level, lead.x) - 26;
+      for (let i = 1; i < this.guardians.length; i++) {
+        const gd = this.guardians[i];
+        gd.x = clamp(lead.x - 46 * i, 8, this.level.width - 8);
+        gd.y = lead.y - 14 * i;
+      }
+    }
+    this.player.onGround = false;
+    this.player.vy = 0;
+    this.audio.play('power');
+  }
+
+  endGhostRide() {
+    const p = this.player;
+    this.ride = null;
+    const gy = groundAt(this.level, p.x);
+    p.y = gy;
+    p.vy = 0;
+    p.vx = 0;
+    p.onGround = true;
+    p.airJump = true;
+    this.audio.play('whisper');
+  }
+
+  updateGhostRide(dt) {
+    const r = this.ride;
+    const p = this.player;
+    const L = this.level;
+    r.t += dt;
+    const speed = r.mode === 'ride' ? 260 : 210;
+    const lead = this.guardians[0];
+    if (lead) {
+      lead.x = clamp(lead.x + speed * dt, 8, L.width - 8);
+      const gy = groundAt(L, lead.x);
+      lead.y = r.mode === 'ride'
+        ? gy - 26
+        : gy - 92 + Math.sin(this.time * 2.4) * 8;
+      lead.lean = 8;
+      for (let i = 1; i < this.guardians.length; i++) {
+        const gd = this.guardians[i];
+        gd.x = clamp(lead.x - 46 * i, 8, L.width - 8);
+        gd.y = lead.y - 14 * i;
+        gd.lean = 8;
+      }
+      p.x = lead.x;
+      p.y = lead.y - 16;
+      p.vx = speed;
+      p.vy = 0;
+      p.onGround = false;
+      p.facing = 1;
+      p.anim += dt * 9;
+      if (Math.random() < dt * 30) {
+        this.spawn({
+          type: 'mote',
+          x: lead.x + (Math.random() - 0.5) * 20,
+          y: lead.y - Math.random() * 16,
+          vx: -40 - Math.random() * 30,
+          vy: 8 + Math.random() * 10,
+          size: 1,
+          color: r.mode === 'ride' ? '#c9a6ff' : '#9fd8ff',
+          max: 0.6,
+          alpha: 0.6,
+          sway: 2,
+        });
+      }
+    }
+
+    // the ghosts strike every bot ahead of them
+    if (this.combat) {
+      r.laserCd -= dt;
+      if (r.laserCd <= 0) {
+        r.laserCd = 0.3;
+        let best = null;
+        let bestD = 420;
+        const c = this.combat;
+        const consider = (foe) => {
+          if (!foe || !foe.alive || foe === c.boss) return;
+          const d = foe.x - p.x;
+          if (d > -20 && d < bestD) {
+            bestD = d;
+            best = foe;
+          }
+        };
+        for (const dog of c.dogs) consider(dog);
+        for (const spider of c.spiders) consider(spider);
+        for (const crab of c.crabs) consider(crab);
+        for (const rat of c.rats) consider(rat);
+        for (const elf of c.elves) consider(elf);
+        if (best) this.guardianStrike(best);
+      }
+      this.lifeHP = this.combat.hp;
+    }
+
+    this.updateCamera(dt);
+    this.emitAmbient(dt);
+
+    const boss = L.boss;
+    const gate = boss ? (boss.triggerX || boss.arenaMin || L.exitX) : L.exitX;
+    const endX = boss ? Math.min(gate, L.exitX) : L.exitX;
+    if (p.x >= endX || r.t > 22) this.endGhostRide();
   }
 
   // The powers are not bought any more: each boss leaves one behind. Blue and
@@ -1806,6 +2044,12 @@ export class Game {
     }
   }
 
+  // The first road has no peddler's stall. Every later road does.
+  openStallIfLater(index) {
+    if (index <= 0) return;
+    this.openStall(this.level.spawnX + 66);
+  }
+
   // A road puts a purse in her hands, not a slot machine: everything on a
   // stage pays out of the same 35-80 souls, split across the memories and the
   // bots standing on it. One road in two hundred is a lone hundred instead,
@@ -1815,7 +2059,8 @@ export class Game {
     const bots = (lv.dogs?.length || 0) + (lv.spiders?.length || 0) + (lv.crabs?.length || 0)
       + (lv.rats?.length || 0) + (lv.elves?.length || 0);
     const stone = lv.boss ? 1 : 0;
-    this.soulPurse = 35 + Math.floor(Math.random() * 46);
+    // A third more souls than before, so a ware is sooner in reach.
+    this.soulPurse = Math.round((35 + Math.floor(Math.random() * 46)) * 1.3);
     this.soulPurseStart = this.soulPurse;
     this.soulEvents = Math.max(1, (lv.memories?.length || 0) + bots + stone);
   }
@@ -2760,6 +3005,7 @@ export class Game {
       }
       return;
     }
+    amount = this.bossBlock(amount);
     hero.hp = Math.max(0, hero.hp - amount);
     this.lifeHP = hero.hp;
     hero.hurt = 1;
@@ -3159,7 +3405,7 @@ export class Game {
           const inMark = Math.abs(p.x - markX) < 24;
           const inReach = Math.abs(blue.x - p.x) < 44;
           if (inMark && inReach && !airborne && battle.hero.hp > 0) {
-            battle.hero.hp = Math.max(0, battle.hero.hp - 11);
+            battle.hero.hp = Math.max(0, battle.hero.hp - this.bossBlock(11));
             battle.hero.hurt = 1;
             this.audio.play('hurt');
             for (let i = 0; i < 10; i++) {
@@ -3228,7 +3474,7 @@ export class Game {
           const markX = brown.slamX;
           const hit = Math.abs(p.x - markX) < 58 && !airborne && battle.hero.hp > 0;
           if (hit) {
-            battle.hero.hp = Math.max(0, battle.hero.hp - 19);
+            battle.hero.hp = Math.max(0, battle.hero.hp - this.bossBlock(19));
             battle.hero.hurt = 1;
             this.audio.play('hurt');
             for (let i = 0; i < 14; i++) {
@@ -3301,7 +3547,7 @@ export class Game {
         && shard.y > p.y - PH
         && shard.y < p.y + 2;
       if (hit) {
-        battle.hero.hp = Math.max(0, battle.hero.hp - 8);
+        battle.hero.hp = Math.max(0, battle.hero.hp - this.bossBlock(8));
         battle.hero.hurt = 1;
         this.audio.play('hurt');
         for (let i = 0; i < 12; i++) {
@@ -4206,7 +4452,8 @@ export class Game {
     c.guardianLasers = c.guardianLasers.filter((beam) => beam.t < beam.dur);
     if (this.upgradeCount('warden') > 0) this.guardianSweep(dt);
 
-    if (c.boss && c.boss.active && c.boss.alive) {
+          if (c.boss && c.boss.active && c.boss.alive) {
+      this.bossBlow = true;
       if (c.boss.kind === 'giant') this.updateGiant(dt);
       else if (c.boss.kind === 'tiger') this.updateTiger(dt);
       else if (c.boss.kind === 'dragon') this.updateDragon(dt);
@@ -4214,6 +4461,7 @@ export class Game {
       else if (c.boss.kind === 'love') this.updateLove(dt);
       else if (c.boss.kind === 'ocean') this.updateOcean(dt);
       else this.updateScorpion(dt);
+      this.bossBlow = false;
     }
     this.updateBossWard(dt);
 
@@ -4644,6 +4892,7 @@ export class Game {
     c.clones = c.clones.filter((clone) => clone.t < clone.dur);
 
     const keep = [];
+    this.bossBlow = true;
     for (const bolt of c.bolts) {
       bolt.life += dt;
       if (bolt.kind === 'heart') {
@@ -4700,6 +4949,7 @@ export class Game {
       }
     }
     c.storms = c.storms.filter((storm) => storm.t < storm.dur);
+    this.bossBlow = false;
   }
 
   puffBolt(bolt, y) {
@@ -4967,9 +5217,36 @@ export class Game {
     b.spell = null;
   }
 
+  // A boss blow is halved while the ghost aegis is hers, whatever its weight.
+  bossBlock(amount) {
+    return this.upgradeCount('aegis') > 0 ? Math.max(1, Math.ceil(amount * 0.5)) : amount;
+  }
+
   hurtWilds(amount, sourceX) {
     const c = this.combat;
     if (!c || c.invuln > 0 || this.mode === 'ending') return false;
+    // Riding the ghosts, nothing on the road can reach her.
+    if (this.ride) return false;
+    if (this.upgradeCount('aegis') > 0) {
+      if (!this.bossBlow) {
+        // A bot's blow dies on the ghost light: it costs her nothing at all.
+        c.invuln = 0.35;
+        const pl = this.player;
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * TAU;
+          const sp = 14 + Math.random() * 36;
+          this.spawn({
+            type: 'spark', x: pl.x, y: pl.y - 12,
+            vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.7,
+            size: 1, color: i % 2 ? '#a9ffd8' : '#ffffff',
+            max: 0.3 + Math.random() * 0.3, drag: 0.93,
+          });
+        }
+        this.audio.play('guardianBeam');
+        return false;
+      }
+      amount = this.bossBlock(amount);
+    }
     // The ward the peddler sells takes the blow first, then it is spent.
     if (c.shield > 0) {
       const absorbed = Math.min(c.shield, amount);
@@ -6527,6 +6804,7 @@ export class Game {
     this.drawMist(g);
     this.drawTerrain(g);
     this.drawMemories(g);
+    this.drawStageItems(g);
     this.drawEntities(g);
     this.drawParticles(g);
     this.drawVillageFires(g);
@@ -6592,6 +6870,25 @@ export class Game {
           align: 'center', color: `rgba(238,234,248,${pulse})`, scale: 1, shadow: '#000000',
         });
       }
+    }
+  }
+
+  drawStageItems(g) {
+    for (const it of this.stageItems) {
+      if (it.taken) continue;
+      const sx = it.x - this.cam.x;
+      if (sx < -30 || sx > W + 30) continue;
+      const bob = Math.sin(this.time * 2 + it.x * 0.01) * 2;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      glow(g, sx, it.y + bob, 16, it.color, 0.5);
+      g.restore();
+      g.fillStyle = it.color;
+      g.beginPath();
+      g.arc(sx, it.y + bob, 4, 0, TAU);
+      g.fill();
+      g.fillStyle = '#ffffff';
+      g.fillRect(Math.round(sx) - 1, Math.round(it.y + bob) - 1, 2, 2);
     }
   }
 
@@ -8144,6 +8441,21 @@ export class Game {
         align: 'right', color: '#c9a6ff', scale: 1, spacing: 1,
       });
     }
+    // the first road's gifts: one line per button she still holds
+    if (this.rideTokens.ride || this.rideTokens.fly) {
+      const keys = [];
+      if (this.rideTokens.ride) keys.push('K  SIT');
+      if (this.rideTokens.fly) keys.push('F  FLY');
+      drawText(g, `GHOSTS: ${keys.join('     ')}`, 10, H - 12, {
+        color: '#bff0d8', scale: 1, spacing: 1, shadow: '#000000',
+      });
+    }
+    if (this.pickup) {
+      const a = clamp(this.pickup.t / 0.4, 0, 1) * clamp((3.4 - this.pickup.t) / 0.6, 0, 1);
+      drawText(g, this.pickup.text, W / 2, H - 26, {
+        align: 'center', color: rgba(this.pickup.color, a), scale: 1, spacing: 1, shadow: '#000000',
+      });
+    }
     // the powers the bosses left her, each in its own colour
     let px = x;
     for (const pw of POWERS) {
@@ -8923,10 +9235,12 @@ export class Game {
     }
 
     const rows = this.menuRows();
+    // OPTIONS carries more rows than the title, so its window is taller.
+    const options = this.menuPage === 'options';
     const px = 134;
     const pw = W - 268;
-    const py = 104;
-    const ph = 128;
+    const py = options ? 90 : 104;
+    const ph = options ? 152 : 128;
     this.drawMenuWindow(g, px, py, pw, ph);
     drawText(g, this.menuPage === 'options' ? 'OPTIONS' : 'THE ROAD WAITS', W / 2, py + 10, {
       align: 'center', color: '#efe6f4', scale: 1, spacing: 3, shadow: '#000000',
@@ -8936,8 +9250,8 @@ export class Game {
         align: 'center', color: '#c9a6ff', scale: 1, spacing: 1,
       });
     }
-    const top = py + 36;
-    const rowH = 20;
+    const top = py + (options ? 36 : 36);
+    const rowH = options ? 19 : 20;
     for (let i = 0; i < rows.length; i++) {
       this.drawMenuRow(g, px, pw, top + i * rowH, rowH, rows[i].label, rows[i].value, i === this.menuIndex);
     }

@@ -234,6 +234,41 @@
   font-size: 22px;
 }
 
+/* ------------------------------------------------------- the first road's gifts */
+/* SIT and FLY sit clear of both thumbs, one above the other, and vanish as
+   soon as their gift is used. */
+.tj-temp {
+  position: absolute;
+  left: calc(var(--tj-edge) + env(safe-area-inset-left, 0px));
+  bottom: calc(14px + env(safe-area-inset-bottom, 0px) + 118px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tj-tempbtn {
+  --tj-accent: 190, 255, 220;
+  width: clamp(66px, 10vw, 84px);
+  height: clamp(38px, 5.6vw, 46px);
+  border-radius: 16px;
+  background:
+    radial-gradient(130% 110% at 50% 0%, rgba(190, 255, 220, 0.3) 0%, rgba(16, 30, 26, 0.68) 72%),
+    rgba(8, 18, 16, 0.58);
+  border: 1px solid rgba(190, 255, 220, 0.5);
+}
+
+.tj-tempbtn .tj-glyph {
+  font-size: 16px;
+}
+
+.tj-flybtn {
+  --tj-accent: 150, 200, 255;
+  border-color: rgba(160, 205, 255, 0.55);
+  background:
+    radial-gradient(130% 110% at 50% 0%, rgba(150, 200, 255, 0.34) 0%, rgba(14, 20, 34, 0.68) 72%),
+    rgba(8, 12, 22, 0.58);
+}
+
 /* ------------------------------------------------------------ system buttons */
 
 .tj-sys {

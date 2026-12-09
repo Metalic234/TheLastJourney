@@ -1,5 +1,22 @@
-THE LAST JOURNEY — Windows Edition (v2.2.13)
+THE LAST JOURNEY — Windows Edition (v2.2.14)
 ============================================
+
+WHAT'S NEW IN v2.2.14
+----------------------
+- QUALITY IS YOURS TO PICK. OPTIONS now holds a QUALITY row: AUTO, LOW or
+  HIGH. AUTO is the default. LOW switches the heavy effects off by hand and
+  holds about 30 frames a second; HIGH always draws everything.
+- THE FIRST ROAD HAS NO STALL. The soul peddler waits from the second road
+  on.
+- MORE SOULS. Every road pays a third more souls than before.
+- THE GHOST AEGIS, 210 souls. No bot blow lands on her at all, and a boss
+  blow costs half its damage, however heavy it is.
+- THREE GIFTS ON THE FIRST ROAD. The brown gift opens a SIT button (K): the
+  ghosts race the road and strike every bot ahead, and nothing can hurt her.
+  The blue gift opens FLY (F): the same ride in the air, until a boss is
+  reached. Each button is used once. The green gift fills her life bar.
+- DEVELOPER MODE KEEPS ITS POWERS. Double jump, dash and glide work on every
+  road.
 
 WHAT'S NEW IN v2.2.13
 ----------------------
@@ -340,6 +357,8 @@ CONTROLS
                         once Blue and Brown have awakened it
   X                     white shards (once unlocked)
   C                     light beam (hold; once unlocked)
+  K                     sit above the ghosts (first-road gift)
+  F                     fly with the ghosts (first-road gift)
   P or Escape           pause
   M                     mute / unmute
   R                     restart (while paused)
@@ -356,7 +375,7 @@ ends the game.
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.
 
-What's included: the same game as Android v2.2.13 — all nine roads and
+What's included: the same game as Android v2.2.15 — all nine roads and
 the stone garden that ends them, and their biomes, from the enchanted
 forest and both deserts to the lost
 civilization, the last city, the port, the green cliffs and the Verdant

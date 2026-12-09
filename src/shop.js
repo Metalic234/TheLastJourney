@@ -54,6 +54,15 @@ export const SHOP_ITEMS = [
     bought: 'THE SHADOWS DO NOT WAIT TO BE ASKED. ANYTHING THAT CRAWLS TOO CLOSE IS ALREADY GONE.',
   },
   {
+    id: 'aegis',
+    name: 'THE GHOST AEGIS',
+    cost: 210,
+    max: 1,
+    color: '#a9ffd8',
+    desc: 'THE GHOSTS BLOCK EVERY BOT THAT TRIES TO TOUCH HER: NO BOT BLOW LANDS AT ALL. A BOSS BLOW COSTS HALF ITS DAMAGE, HOWEVER HEAVY IT IS.',
+    bought: 'THE GHOST LIGHT CLOSES OVER HER, AND NOTHING SMALL GETS THROUGH.',
+  },
+  {
     id: 'heal',
     name: 'REFILL HER HEALTH',
     cost: 10,
@@ -83,9 +92,9 @@ export function drawShopOverlay(g, game) {
   const shakeX = s.shake > 0 ? Math.sin(s.t * 70) * 5 * s.shake : 0;
   const shakeY = s.shake > 0 ? Math.cos(s.t * 55) * 2 * s.shake : 0;
   const px = 44 + shakeX;
-  const py = 16 + shakeY;
+  const py = 10 + shakeY;
   const pw = W - 88;
-  const ph = 238;
+  const ph = 252;
 
   g.save();
   g.fillStyle = 'rgba(3,3,8,0.82)';
@@ -118,8 +127,8 @@ export function drawShopOverlay(g, game) {
   });
   g.restore();
 
-  const rowH = 20;
-  const top = py + 36;
+  const rowH = 18;
+  const top = py + 32;
   const rows = SHOP_ITEMS.length + 1;
 
   for (let i = 0; i < rows; i++) {

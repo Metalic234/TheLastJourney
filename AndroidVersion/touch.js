@@ -204,6 +204,19 @@
     fight.appendChild(laser);
     fight.appendChild(shard);
 
+    // TEMPORARY GIFTS: SIT and FLY only exist while the first road's brown or
+    // blue pickup is in her hand. Each is used once and its button goes away.
+    const temp = document.createElement('div');
+    temp.className = 'tj-temp';
+    const sitBtn = mk('tj-tempbtn tj-sitbtn', '&#9651;', 'SIT');
+    const flyBtn = mk('tj-tempbtn tj-flybtn', '&#9651;', 'FLY');
+    sitBtn.classList.add('tj-hidden');
+    flyBtn.classList.add('tj-hidden');
+    bindTap(sitBtn, 'ride');
+    bindTap(flyBtn, 'fly');
+    temp.appendChild(sitBtn);
+    temp.appendChild(flyBtn);
+
     // USE inboard, then the fight column, then JUMP/RUN on the outside edge so
     // X and RUN stay under the resting thumb.
     acts.appendChild(use);
@@ -226,6 +239,7 @@
 
     root.appendChild(pad);
     root.appendChild(acts);
+    root.appendChild(temp);
     root.appendChild(sys);
     document.body.appendChild(root);
 
@@ -254,6 +268,9 @@
         || g.mode === 'ending' || g.mode === 'closed';
       const showRestart = !!(g && !stopped && (g.paused || g.mode === 'ending'));
       restart.classList.toggle('tj-hidden', !showRestart);
+      const tokens = g && g.rideTokens;
+      sitBtn.classList.toggle('tj-hidden', !(tokens && tokens.ride));
+      flyBtn.classList.toggle('tj-hidden', !(tokens && tokens.fly));
       root.classList.toggle('tj-title', stopped);
       // In the top-down garden the pad becomes a stick and the walk keys step
       // aside; JUMP would only duplicate a direction, so it goes too.

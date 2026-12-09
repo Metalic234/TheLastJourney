@@ -21,6 +21,9 @@ const MAP = {
   KeyJ: 'dash',
   KeyX: 'shard',
   KeyC: 'laser',
+  // The first road's two gifts: sit above the ghosts, or fly with them.
+  KeyK: 'ride',
+  KeyF: 'fly',
 };
 
 const BLOCK = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);

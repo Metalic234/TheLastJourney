@@ -1,5 +1,26 @@
-THE LAST JOURNEY — Android Edition (v2.2.14)
+THE LAST JOURNEY — Android Edition (v2.2.15)
 =============================================
+
+WHAT'S NEW IN v2.2.15
+----------------------
+- QUALITY IS YOURS TO PICK. OPTIONS now holds a QUALITY row: AUTO, LOW or
+  HIGH. AUTO is the default and does what v2.2.14 did. Choose LOW to switch
+  the heavy effects off by hand and hold about 30 frames a second; choose
+  HIGH to always draw everything. The choice is kept between runs.
+- THE FIRST ROAD HAS NO STALL. The soul peddler waits from the second road
+  on, so the first road is walked without a shop.
+- MORE SOULS. Every road pays a third more souls than before.
+- THE GHOST AEGIS, 210 souls. The ghosts block every bot that tries to
+  touch her: no bot blow lands at all. A boss blow costs half its damage,
+  however heavy it is.
+- THREE GIFTS ON THE FIRST ROAD. A brown gift and a blue one sit side by
+  side, and a green one waits further on. Brown puts her above the ghosts:
+  a SIT button appears, and they race the road and strike every bot ahead
+  while nothing can hurt her. Blue does the same in the air with a FLY
+  button. Each button is used once and then goes. Green fills her whole
+  life bar.
+- DEVELOPER MODE KEEPS ITS POWERS. Double jump, dash and glide work on
+  every road, with nothing to unlock.
 
 WHAT'S NEW IN v2.2.14
 ----------------------
@@ -554,7 +575,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.14, versionCode 37, package
+This build: versionName 2.2.15, versionCode 38, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH

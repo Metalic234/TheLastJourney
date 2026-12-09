@@ -32,6 +32,8 @@ CONTROLS
                         once Blue and Brown have awakened it
   X                     white shards (once unlocked)
   C                     light beam (hold; once unlocked)
+  K                     sit above the ghosts (first-road gift)
+  F                     fly with the ghosts (first-road gift)
   P or Escape           pause
   M                     mute / unmute
   R                     restart (while paused)
