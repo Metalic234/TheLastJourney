@@ -1,6 +1,8 @@
 THE LAST JOURNEY — Browser Edition
 ==================================
 
+Version 2.2.16 — the same number the Android and Windows builds carry.
+
 The full game, in a canvas. index.html, styles.css and the ES modules in
 src/ are the whole thing: no build step, no dependencies, no network, no
 install. The same source is bundled into the Android and Windows builds, so

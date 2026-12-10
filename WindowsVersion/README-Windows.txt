@@ -1,13 +1,20 @@
-THE LAST JOURNEY — Windows Edition (v2.2.15)
+THE LAST JOURNEY — Windows Edition (v2.2.16)
 ============================================
 
-WHAT'S NEW IN v2.2.15
+WHAT'S NEW IN v2.2.16
 ----------------------
 - THE GIFTS STAY UNUSED. The SIT (K) and FLY (F) buttons no longer go away
   when the girl walks into the next stage. Only the button she presses is
   spent; the other one waits in her hand.
 - THE GHOSTS CLEAR THE SCREEN. In both rides the ghosts kill every bot on
   the screen at once, as soon as it comes into view. They never touch a boss.
+
+WHAT'S NEW IN v2.2.15
+----------------------
+- THE SAME GAME AS ANDROID AND THE BROWSER. This edition carries every
+  road, gift, ware and quality setting that the Android 2.2.16 build has,
+  and it now carries the same version number, so all builds are labelled
+  alike.
 
 WHAT'S NEW IN v2.2.14
 ----------------------
