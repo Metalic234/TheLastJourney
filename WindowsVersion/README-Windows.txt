@@ -1,5 +1,13 @@
-THE LAST JOURNEY — Windows Edition (v2.2.14)
+THE LAST JOURNEY — Windows Edition (v2.2.15)
 ============================================
+
+WHAT'S NEW IN v2.2.15
+----------------------
+- THE GIFTS STAY UNUSED. The SIT (K) and FLY (F) buttons no longer go away
+  when the girl walks into the next stage. Only the button she presses is
+  spent; the other one waits in her hand.
+- THE GHOSTS CLEAR THE SCREEN. In both rides the ghosts kill every bot on
+  the screen at once, as soon as it comes into view. They never touch a boss.
 
 WHAT'S NEW IN v2.2.14
 ----------------------
@@ -375,7 +383,7 @@ ends the game.
 Click the window once if the keyboard seems unresponsive — that also
 satisfies Windows' rule that audio may only start after an interaction.
 
-What's included: the same game as Android v2.2.15 — all nine roads and
+What's included:   the same game as Android v2.2.16 — all nine roads and
 the stone garden that ends them, and their biomes, from the enchanted
 forest and both deserts to the lost
 civilization, the last city, the port, the green cliffs and the Verdant

@@ -1,5 +1,14 @@
-THE LAST JOURNEY — Android Edition (v2.2.15)
+THE LAST JOURNEY — Android Edition (v2.2.16)
 =============================================
+
+WHAT'S NEW IN v2.2.16
+----------------------
+- THE GIFTS STAY UNUSED. A SIT or FLY button no longer goes away when the
+  girl walks into the next stage. Only the button she presses is spent; the
+  other one waits in her hand.
+- THE GHOSTS CLEAR THE SCREEN. In both rides, SIT and FLY, the ghosts kill
+  every bot on the screen at once, as soon as it comes into view. They still
+  do not touch a boss.
 
 WHAT'S NEW IN v2.2.15
 ----------------------
@@ -575,7 +584,7 @@ private, and keep a backup of the .jks somewhere safe. The script refuses
 to finish if the signing certificate is not the expected one:
   32:7F:31:2B:E0:DE:A7:CB:80:50:99:17:31:24:42:BD:26:DE:BF:AE:99:13:02:32:73:C0:DC:72:EB:EE:6E:F6
 
-This build: versionName 2.2.15, versionCode 38, package
+This build: versionName 2.2.16, versionCode 39, package
 com.zai.lastjourney.
 
 HOW TO PLAY ON TOUCH

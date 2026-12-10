@@ -268,9 +268,12 @@
         || g.mode === 'ending' || g.mode === 'closed';
       const showRestart = !!(g && !stopped && (g.paused || g.mode === 'ending'));
       restart.classList.toggle('tj-hidden', !showRestart);
+      // A gift she has not used yet keeps its button, even in a later stage.
+      // During a ride the buttons rest, because one ride runs at a time.
       const tokens = g && g.rideTokens;
-      sitBtn.classList.toggle('tj-hidden', !(tokens && tokens.ride));
-      flyBtn.classList.toggle('tj-hidden', !(tokens && tokens.fly));
+      const onRide = !!(g && g.ride);
+      sitBtn.classList.toggle('tj-hidden', onRide || !(tokens && tokens.ride));
+      flyBtn.classList.toggle('tj-hidden', onRide || !(tokens && tokens.fly));
       root.classList.toggle('tj-title', stopped);
       // In the top-down garden the pad becomes a stick and the walk keys step
       // aside; JUMP would only duplicate a direction, so it goes too.

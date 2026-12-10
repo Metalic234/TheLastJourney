@@ -525,8 +525,9 @@ export class Game {
     // The first road has no stall: the peddler waits where the road splits.
     this.openStallIfLater(index);
     this.openSoulPurse(this.level);
+    // A gift she has not used yet stays in her hand: a new road does not take
+    // the SIT or FLY button away.
     this.ride = null;
-    this.rideTokens = { ride: false, fly: false };
     this.pickup = null;
     // The first road hides three gifts: brown and blue open the ghost ride,
     // and green fills her whole life bar.
@@ -1495,6 +1496,12 @@ export class Game {
     if (this.input.consume('fly')) this.startGhostRide('fly');
     if (this.ride) {
       this.updateGhostRide(dt);
+      // The bots must still tick, or the ghosts' beams never land and nothing
+      // dies. She cannot be hurt while a ride runs, so this is safe.
+      if (this.combat) {
+        this.updateWilds(dt);
+        if (this.mode === 'ending') return;
+      }
       this.updateParticles(dt);
       return;
     }
@@ -1872,12 +1879,14 @@ export class Game {
   // Brown puts her above the ghosts: they speed along the road and strike
   // every bot ahead, and no blow reaches her. Blue lifts them into the air.
   startGhostRide(mode) {
+    if (mode !== 'ride' && mode !== 'fly') return;
     if (this.ride || this.mode !== 'play' || this.frozen) return;
     if (mode === 'ride' && !this.rideTokens.ride) return;
     if (mode === 'fly' && !this.rideTokens.fly) return;
-    // One use each: both temporary buttons are gone once either is pressed.
-    this.rideTokens = { ride: false, fly: false };
-    this.ride = { mode, t: 0, laserCd: 0 };
+    // One use each: only the gift she presses goes away. The other one stays
+    // in her hand until she uses it.
+    this.rideTokens[mode] = false;
+    this.ride = { mode, t: 0 };
     this.pickup = null;
     // The lead ghost comes back for her, so the ride starts where she stands
     // instead of hauling her back to where the ghosts were following.
@@ -1951,29 +1960,23 @@ export class Game {
       }
     }
 
-    // the ghosts strike every bot ahead of them
+    // Both rides kill every bot on the screen at once.
     if (this.combat) {
-      r.laserCd -= dt;
-      if (r.laserCd <= 0) {
-        r.laserCd = 0.3;
-        let best = null;
-        let bestD = 420;
-        const c = this.combat;
-        const consider = (foe) => {
-          if (!foe || !foe.alive || foe === c.boss) return;
-          const d = foe.x - p.x;
-          if (d > -20 && d < bestD) {
-            bestD = d;
-            best = foe;
-          }
-        };
-        for (const dog of c.dogs) consider(dog);
-        for (const spider of c.spiders) consider(spider);
-        for (const crab of c.crabs) consider(crab);
-        for (const rat of c.rats) consider(rat);
-        for (const elf of c.elves) consider(elf);
-        if (best) this.guardianStrike(best);
-      }
+      const c = this.combat;
+      const left = this.cam.x - 40;
+      const right = this.cam.x + W + 40;
+      let first = true;
+      const consider = (foe) => {
+        if (!foe || !foe.alive || foe.doomed || foe === c.boss) return;
+        if (foe.x < left || foe.x > right) return;
+        this.guardianStrike(foe, !first);
+        first = false;
+      };
+      for (const dog of c.dogs) consider(dog);
+      for (const spider of c.spiders) consider(spider);
+      for (const crab of c.crabs) consider(crab);
+      for (const rat of c.rats) consider(rat);
+      for (const elf of c.elves) consider(elf);
       this.lifeHP = this.combat.hp;
     }
 
@@ -5301,7 +5304,7 @@ export class Game {
   }
 
   // One guardian, one bot, one answer. Anything alive that is not the boss.
-  guardianStrike(foe) {
+  guardianStrike(foe, silent) {
     const c = this.combat;
     if (!c || !foe || !foe.alive || foe.doomed) return;
     foe.doomed = true;
@@ -5312,7 +5315,7 @@ export class Game {
       dur: 0.45,
       hit: false,
     });
-    this.audio.play('guardianBeam');
+    if (!silent) this.audio.play('guardianBeam');
   }
 
   // AUTOMATIC BOT KILLER (the peddler's ware): while it is hers, the two
